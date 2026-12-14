@@ -110,7 +110,7 @@ export const CROP_BAUPLANS: Record<CropBauplanId, CropBauplanSpec> = {
   },
   'creeping-gourd': {
     id: 'creeping-gourd',
-    leafBudget: [3, 4, 6],
+    leafBudget: [4, 5, 6],
     tiers: [
       { beta0Deg: 36, beta1Deg: 4, reachRatio: 0.52, bladePitchRad: 0.12, bladeScale: 1.02, sOnBase: 1.02 },
       { beta0Deg: 50, beta1Deg: 18, reachRatio: 0.40, bladePitchRad: 0.26, bladeScale: 0.92, sOnBase: 1.48 },
@@ -134,7 +134,7 @@ export const CROP_BAUPLANS: Record<CropBauplanId, CropBauplanSpec> = {
   },
   'upright-monocot': {
     id: 'upright-monocot',
-    leafBudget: [5, 7, 10],
+    leafBudget: [5, 7, 8],
     tiers: [
       { beta0Deg: 46, beta1Deg: 12, reachRatio: 0.22, bladePitchRad: 0.42, bladeScale: 1.04, sOnBase: 0.96 },
       { beta0Deg: 56, beta1Deg: 26, reachRatio: 0.18, bladePitchRad: 0.62, bladeScale: 0.96, sOnBase: 1.48 },
@@ -498,10 +498,27 @@ function buildBladeEnvelopesAtStage(
   for (let fi = 0; fi < rig.fruits.length; fi++) {
     const fr = rig.fruits[fi]
     if (stageS < fr.sSet + 0.1) continue
+    // A pumpkin hangs below its stem and an ear rises diagonally from its
+    // shank. Measure their actual animated bounds instead of using a berry offset.
+    if (fr.species === 'corn' || fr.species === 'pumpkin') {
+      const end = fr.vertStart + (fr.witherSegs + fr.ripeSegs + fr.unripeSegs + 3) * (fr.lonSegs + 1)
+      let minX = Infinity, minY = Infinity, minZ = Infinity
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity
+      for (let i = fr.vertStart * 3; i < end * 3; i += 3) {
+        minX = Math.min(minX, scratchPos[i]); maxX = Math.max(maxX, scratchPos[i])
+        minY = Math.min(minY, scratchPos[i + 1]); maxY = Math.max(maxY, scratchPos[i + 1])
+        minZ = Math.min(minZ, scratchPos[i + 2]); maxZ = Math.max(maxZ, scratchPos[i + 2])
+      }
+      fruits.push({
+        x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5, z: (minZ + maxZ) * 0.5,
+        r: Math.min(maxX - minX, maxZ - minZ) * 0.5,
+      })
+      continue
+    }
     const p3 = fr.axisId * maxN * 3 + fr.nodeIdx * 3
     fruits.push({
       x: sc.axisNodePos[p3] + fr.outDirX * fr.radius * 0.25,
-      y: sc.axisNodePos[p3 + 1] - fr.radius * (fr.species === 'pumpkin' || fr.species === 'cabbage' ? -0.35 : 0.65),
+      y: sc.axisNodePos[p3 + 1] - fr.radius * (fr.species === 'cabbage' ? -0.35 : 0.65),
       z: sc.axisNodePos[p3 + 2] + fr.outDirZ * fr.radius * 0.25,
       r: fr.radius * 0.92,
     })

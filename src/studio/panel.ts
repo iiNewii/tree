@@ -4,7 +4,7 @@ import { cardTypeLabels, cardTypes, leafRules, normalSources } from '../broadlea
 import { CrownEnvelope, evalProfileCurve } from '../tree/envelope'
 import { lodPresets } from '../tree/optimize'
 import {
-  botanicalLayoutLabels, botanicalLayouts,
+  botanicalLayoutLabels, botanicalLayouts, cropPresetId, presetSpec, type CropSpecies,
   defaultAccents, defaultCrop, defaultLeafNormalEdit, defaultTrunkSculpt, defaultUnderwater, defaultVine, isWoodSculptActive,
   woodSculptStyleIds, woodSculptStyleMeta,
   type TreeKind, type TreeSpec, type TrunkSculptSpec, type WoodSculptStyleId,
@@ -496,40 +496,46 @@ export const sections: Section[] = [
     r('vine.alphaCutoff', 'Alpha 裁切', .05, .9, .01),
   ] },
   { title: '农场作物 · 形态与挂果', kinds: ['crop'], open: true,
-    extra: '<p class="s-note">底部「🌱 生长动画」切换为「🌾 农场阶段」即可交互预览 <b>破土 → 发芽 → 成苗 → 开花 → 结果 → 枯萎</b> 六阶段并导出多动画栈 FBX/GLB！</p>',
+    extra: `<div class="s-crop-stages" role="group" aria-label="作物阶段预览">
+      <span>阶段预览</span>
+      <button type="button" data-crop-stage="2">成苗</button>
+      <button type="button" data-crop-stage="3">开花</button>
+      <button type="button" data-crop-stage="4">成熟</button>
+    </div>
+    <p class="s-note">切换品种会更新株形和配色，可撤销。<br>打开生长动画，查看六个阶段并试摘。</p>`,
     fields: [
       { path: 'crop.species', label: '作物品种', type: 'select', options: [
-        ['tomato', '🍅 番茄作物（木桩羽叶 + 五角黄花 + 红青挂果）'],
-        ['strawberry', '🍓 草莓植株（三层抛物线莲座 + 圆瓣白花 + 红果视窗）'],
-        ['carrot', '🥕 胡萝卜（破土暖橙肉质根 + 喷泉羽裂叶 + 白伞花）'],
-        ['cabbage', '🥬 翡翠包菜（浑圆玉白菜心 + 十字抱球翠叶 + 十字黄花）'],
-        ['pumpkin', '🎃 田园南瓜（八棱金橙主瓜 + C形匍匐蔓 + 掌状瓜叶）'],
-        ['eggplant', '🍆 紫玉茄子（木桩波缘叶 + 紫星花 + 亮紫弯茄）'],
-        ['chili', '🌶️ 红椒作物（木桩阔卵叶 + 瓷白六瓣花 + 四棱甜椒）'],
-        ['sunflower', '🌻 向日葵（挺拔粗茎 + 大黄花盘 + 结籽垂头）'],
-        ['corn', '🌽 甜玉米（节间高秆 + 拱弯剑叶 + 金黄果穗）'],
+        ['tomato', '🍅 番茄'],
+        ['strawberry', '🍓 草莓'],
+        ['carrot', '🥕 胡萝卜'],
+        ['cabbage', '🥬 翡翠包菜'],
+        ['pumpkin', '🎃 田园南瓜'],
+        ['eggplant', '🍆 紫玉茄子'],
+        ['chili', '🌶️ 甜椒'],
+        ['sunflower', '🌻 向日葵'],
+        ['corn', '🌽 甜玉米'],
       ] },
       r('crop.height', '成株高度 m', .25, 2.20, .01),
       r('crop.spread', '冠幅半径 m', .18, 1.20, .01),
       r('crop.stemRadius', '主茎粗细 m', .008, .055, .001),
-      r('crop.leafCount', '真叶数量', 3, 16, 1),
+      r('crop.leafCount', '真叶密度', 3, 16, 1, '按品种控制主叶预算，复叶和苞叶单独计算'),
       r('crop.leafSize', '叶片长度 m', .10, .75, .01),
       r('crop.flowerCount', '开花数量', 1, 16, 1),
       r('crop.fruitCount', '挂果数量', 1, 14, 1),
       r('crop.fruitSize', '果实尺寸 m', .03, .28, .001),
-      r('crop.fruitSag', '挂果压枝弯垂', 0, 1, .01, '结果期果穗在重力下自然压弯的弧度'),
-      { path: 'crop.indeterminate', label: '无限生长（顶果保留青橙转色）', type: 'checkbox', hint: '勾选后在结果期（Stage 4）顶部保留 1-2 颗青绿/橙色转色果，贴合真实番茄层次' },
-      { path: 'crop.soilMound', label: '包含农田培土堆底座', type: 'checkbox' },
+      r('crop.fruitSag', '挂果压枝弯垂', 0, 1, .01, '结果期果穗在重力下自然压弯的弧度', s => !['pumpkin', 'carrot', 'cabbage'].includes((s.crop ?? defaultCrop).species)),
+      { path: 'crop.indeterminate', label: '保留幼果或花', type: 'checkbox', hint: '成熟期保留部分幼果或花朵。双瓜时取消勾选可让两颗瓜都成熟', when: s => ['tomato', 'chili', 'eggplant', 'strawberry', 'pumpkin'].includes((s.crop ?? defaultCrop).species) },
+      { path: 'crop.soilMound', label: '显示培土', type: 'checkbox' },
       r('crop.soilRadius', '培土半径 m', .15, .65, .01, '', s => Boolean((s.crop ?? defaultCrop).soilMound)),
-      r('crop.witherIntensity', '枯萎弯折与卷叶强度', .20, 1.30, .01, '控制枯萎期（Stage 5）主茎 J 形失水弯钩与枯叶下垂幅度'),
+      r('crop.witherIntensity', '枯萎强度', .20, 1.30, .01, '控制枯萎期（Stage 5）主茎 J 形失水弯钩与枯叶下垂幅度'),
     ] },
   { title: '农场作物 · 阶段配色', kinds: ['crop'], open: true, fields: [
-    { path: 'crop.stemColor', label: '主茎与宿存萼片色', type: 'color' },
+    { path: 'crop.stemColor', label: '茎与萼片色', type: 'color' },
     { path: 'crop.leafColor', label: '成苗叶片主色', type: 'color' },
     { path: 'crop.flowerColor', label: '花瓣主色', type: 'color' },
-    { path: 'crop.fruitUnripeColor', label: '青果 / 转色期色', type: 'color' },
-    { path: 'crop.fruitRipeColor', label: '成熟果实主色', type: 'color' },
-    { path: 'crop.witherColor', label: '枯萎期焦黄褐色', type: 'color' },
+    { path: 'crop.fruitUnripeColor', label: '青果颜色', type: 'color' },
+    { path: 'crop.fruitRipeColor', label: '成熟果色', type: 'color' },
+    { path: 'crop.witherColor', label: '枯萎颜色', type: 'color' },
     { path: 'crop.soilColor', label: '农田土壤颜色', type: 'color' },
   ] },
   { title: '花丛模板（带杆 / 纯花）', kinds: ['flowerbed'], open: true,
@@ -622,6 +628,34 @@ function textureRow(id: string, title: string, note: string) {
     <p class="s-note">${note}</p>`
 }
 
+// Use the same bounds for both controls and the numeric commit path.
+const cropFruitLimits: Record<CropSpecies, number> = {
+  tomato: 5, chili: 4, strawberry: 4, eggplant: 4, pumpkin: 2, corn: 3,
+  carrot: 1, cabbage: 1, sunflower: 1,
+}
+const cropFlowerLimits: Record<CropSpecies, number> = {
+  tomato: 6, chili: 6, strawberry: 6, eggplant: 5, pumpkin: 5, corn: 8,
+  carrot: 3, cabbage: 2, sunflower: 3,
+}
+function cropField(field: Field, species: CropSpecies): Field {
+  if (field.path === 'crop.indeterminate' && species === 'pumpkin') return { ...field, label: '保留小青瓜' }
+  if (field.path === 'crop.fruitCount') {
+    const max = cropFruitLimits[species]
+    return { ...field, label: species === 'corn' ? '结穗数量' : '挂果数量', max, when: () => max > 1 }
+  }
+  if (field.path === 'crop.flowerCount') {
+    return { ...field, label: species === 'corn' ? '雄穗侧枝数' : '开花数量', max: cropFlowerLimits[species] }
+  }
+  if (field.path === 'crop.fruitSize') {
+    if (species === 'tomato') return { ...field, max: .078 }
+    if (species === 'chili' || species === 'eggplant') return { ...field, max: .072 }
+    if (species === 'pumpkin') return { ...field, label: '主瓜尺寸 m' }
+    if (species === 'corn') return { ...field, label: '果穗尺寸 m' }
+    if (species === 'sunflower') return { ...field, label: '花盘尺寸 m' }
+  }
+  return field
+}
+
 const labelFor = (field: Field, kind: TreeKind) => typeof field.label === 'string' ? field.label : field.label[kind]
 const kindsOf = (field: Field) => field.kinds ?? (typeof field.label === 'string' ? undefined : Object.keys(field.label) as TreeKind[])
 
@@ -670,6 +704,17 @@ export function setPath(spec: TreeSpec, path: string, value: unknown): TreeSpec 
       : { ...defaultTrunkSculpt(), ...(spec.trunk.sculpt ?? {}), [parts[2]]: value }
     return { ...spec, trunk: { ...spec.trunk, sculpt: nextSculpt } }
   }
+  if (path === 'crop.species' && spec.kind === 'crop') {
+    const id = cropPresetId(value)
+    if (!id || value === spec.crop?.species) return spec
+    const next = presetSpec(id, spec.seed)
+    const prev = spec.crop ?? defaultCrop
+    const { soilMound, soilColor, soilRadius } = prev
+    return {
+      ...spec, name: next.name, trunk: next.trunk, crown: next.crown,
+      crop: { ...next.crop!, soilMound, soilColor, soilRadius },
+    }
+  }
   const [group, key] = parts as [keyof TreeSpec, string]
   const base = group === 'accents'
     ? { ...defaultAccents, ...(spec.accents ?? {}) }
@@ -697,7 +742,8 @@ export function bindPanel(root: HTMLElement, get: () => TreeSpec, set: (path: st
   const fieldFor = (path: string, kind: TreeKind): Field | undefined => {
     const list = fieldsByPath.get(path)
     if (!list?.length) return undefined
-    return (list.find(x => x.kinds?.includes(kind)) ?? list.find(x => !x.kinds) ?? list[0]).field
+    const field = (list.find(x => x.kinds?.includes(kind)) ?? list.find(x => !x.kinds) ?? list[0]).field
+    return kind === 'crop' && path.startsWith('crop.') ? cropField(field, (get().crop ?? defaultCrop).species) : field
   }
   const inputs = [...root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-path]:is(input, select)')]
   const peersByPath = new Map<string, (HTMLInputElement | HTMLSelectElement)[]>()
@@ -725,6 +771,7 @@ export function bindPanel(root: HTMLElement, get: () => TreeSpec, set: (path: st
       if (!Number.isFinite(v)) return
       if (field?.min !== undefined) v = Math.min(field.max!, Math.max(field.min, v))
       if (field?.step === 1) v = Math.round(v)
+      if (final && input.type === 'number' && path.startsWith('crop.')) input.value = String(v)
       for (const peer of peersByPath.get(path) ?? []) {
         if (peer !== input && document.activeElement !== peer) peer.value = String(v)
       }
@@ -873,6 +920,11 @@ export function bindPanel(root: HTMLElement, get: () => TreeSpec, set: (path: st
       const field = fieldFor(label.dataset.field!, spec.kind)
       if (field) {
         label.querySelector('span')!.textContent = labelFor(field, spec.kind) ?? ''
+        if (spec.kind === 'crop' && field.path.startsWith('crop.') && field.max !== undefined) {
+          for (const peer of peersByPath.get(field.path) ?? []) {
+            if (peer instanceof HTMLInputElement) peer.max = String(field.max)
+          }
+        }
         const kindsMatch = !label.dataset.kinds || label.dataset.kinds.split(',').includes(spec.kind)
         label.hidden = !kindsMatch || (field.when ? !field.when(spec) : false)
       }

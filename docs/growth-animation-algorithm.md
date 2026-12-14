@@ -11,7 +11,7 @@
 | 资产类别 | 涵盖范围（`TreeKind` / 工作台） | 默认动画预设 | 默认导出模式 | 形态键与动画轨结构 |
 |---|---|---|---|---|
 | **路线 A：树木 / 自然植被 / 粘土植物连续生长** | `broadleaf`、`conifer`、`palm`、`bamboo`、`lotus`、`grass`、`fern`、`flowerbed`、`botanical`、`underwater`、`vine` + **3D 画线造树（`sketch.html`）** + **AI 多部件树（`ai.html`）** + **粘土植物（`clay.html`）** + **场景群落（`scene.html`）** | `'bouncy-build'`（Q 弹建造；可选 `'magic-pop'` / `'botanical-unfold'` / `'spring-bloom'`） | `continuous`（`exportGrowthAnimation: true`） | `1` 个 `Root` 骨骼 + `12` 个共享相对形态键（`growth_00`..`growth_11`）+ `1` 段 `PlantGrowth`（或 `ScenePlantGrowth`）动画 |
-| **路线 B：农场作物六阶段自然发育 + Q 弹 MG 多动画栈** | `kind === 'crop'`（`crop-tomato`、`crop-chili`、`crop-strawberry`、`crop-sunflower`、`crop-corn` 及未来所有新增作物） | `'farm-stages'`（农场阶段 `0→5`） | `multi-clip`（单文件全阶段多动画栈；可选 `transition` / `stage-pack-zip` / `static-stage`） | `1` 个成熟态（Stage 4）`SkeletalMesh` + `Root` 骨骼 + **`30` 个共享相对形态键**（每阶段 `6` 帧采样）+ **`6` 段独立命名动画栈**（`01_Sprout`、`02_Seedling`、`03_Flowering`、`04_Fruiting`、`05_Withered`、`06_FullLifecycle`）+ `Root` 3 条浮点状态曲线（`Stage` / `Ripeness` / `Wither`） |
+| **路线 B：农场作物六阶段自然发育 + Q 弹 MG 多动画栈** | `kind === 'crop'`（`crop-tomato`、`crop-chili`、`crop-strawberry`、`crop-sunflower`、`crop-corn`、`crop-pumpkin`、`crop-eggplant`、`crop-carrot`、`crop-cabbage` 及未来所有新增作物） | `'farm-stages'`（农场阶段 `0→5`） | `multi-clip`（单文件全阶段多动画栈；可选 `transition` / `stage-pack-zip` / `static-stage`） | `1` 个成熟态（Stage 4）`SkeletalMesh` + `Root` 骨骼 + **`30` 个共享相对形态键**（每阶段 `6` 帧采样）+ **`6` 段独立命名动画栈**（`01_Sprout`、`02_Seedling`、`03_Flowering`、`04_Fruiting`、`05_Withered`、`06_FullLifecycle`）+ `Root` 3 条浮点状态曲线（`Stage` / `Ripeness` / `Wither`） |
 
 ---
 
@@ -54,6 +54,12 @@
 - **Stage 3 `flowering`（开花 `03_Flowering`）**：下部子叶自然老化脱落（Abscission），中上部叶冠丰满，花序梗弹出立体花朵（如折脊五角星金黄番茄花、下垂白铃甜椒花、五瓣金心草莓花、斐波那契浮雕向日葵花盘、玉米雄穗）。
 - **Stage 4 `fruiting`（结果 `04_Fruiting` — 绑定基准姿势 Base Rest Pose）**：花瓣凋落坐果，饱满果实（方肩四棱甜椒、五裂绿萼红番茄、3D 凹窝凸籽草莓、饱满甜玉米棒）垂挂压弯果梗。**注意：导出模型的静态 Base Mesh 固定为 Stage 4 成熟结果态**，以便在引擎资产浏览器中直接呈现最美观的成熟缩略图。
 - **Stage 5 `withered`（枯萎 `05_Withered`）**：遵循向顶衰老（Acropetal Senescence），叶片由外缘叶尖向叶柄基部原位失水枯黄、卷边下垂，茎秆顶端呈牧羊杖钩状微弯，果实失水皱缩，木桩保持刚体静止。
+
+#### 玉米与南瓜的花果发育
+
+- **甜玉米**沿茎节交替展叶，幼叶独占第一节。顶部雄穗与叶腋果穗分别发育。默认两穗，`fruitCount` 可选 1 到 3。苞叶与籽粒使用同一根穗轴，转色时三片苞叶逐渐向外翻开。近景模型的玉米须跟随穗尖一起生长。
+- **田园南瓜**从根颈向两侧抽蔓，按节长出叶柄、掌状叶和卷须。主瓜在阶段 2.68 开始坐果，开花阶段可看到幼瓜。瓜柄随果实的宽高和地面高度弯曲，避免放大后果腹陷进地面。默认 `fruitSize = 0.184`，主瓜成熟直径约 0.397 米。双瓜模式下 `indeterminate = true` 会保留小青瓜，设为 `false` 可让两瓜都转橙。
+- **预览与导出**共用阶段 4 的成熟基准。完整周期结束于阶段 5，`probe` 单独采样阶段 4 计算 `restMaxResidual`，保留阶段 5 的实际位移。切换模型精度时同步更新植株、果实和采摘轴心，保留采摘状态。完整作物默认导出六段动画。显式关闭动画时，MCP 将 `exportGrowthAnimation: false` 传到工作台。
 
 ### 3.2 三大植物学刚性自然规律（严禁违背！）
 1. **下胚轴与下部成熟节间永久锚定（Acropetal Internode Locking）**：
@@ -153,7 +159,7 @@
 1. **植物学器官无损归组（Zero-Loss Organ Partitioning）**：
    - 构建期在完成 `relaxCropSpatialLayout`、Stage 4 成熟基准态求值与 `applyCropSpatialColorHierarchy` 后，按三角面与紧凑顶点重映射将整株无损拆分为：
      - **`Crop_Body`（植株本体，`boneIndex = 0 -> Root`）**：杉木桩、下胚轴、主茎、叶柄、果梗（Pedicel/Peduncle）、子叶、真叶与早落花冠；
-     - **`Fruit_01 .. Fruit_0N`（独立果实部件，`boneIndex = k -> Bone_Fruit_0k`）**：每颗果实的果肉主体 + 随果摘下的宿存结构（茄果/草莓/南瓜的宿存绿果萼 `isCalyx`、甜玉米的 3 片外剥苞叶 `corn-husk`、向日葵的花盘与金黄舌状花冠/总苞；胡萝卜肉质直根与包菜结球菜心作为 `Fruit_01` 主收获体），局部坐标原点精准置于 Stage 4 果蒂挂接点 `pivot = [px, py, pz]`。
+     - **`Fruit_01 .. Fruit_0N`（独立果实部件，`boneIndex = k -> Bone_Fruit_0k`）**：每颗果实的果肉主体 + 随果摘下的宿存结构（茄果/草莓/南瓜的宿存绿果萼 `isCalyx`、南瓜的弯曲瓜柄末段、甜玉米的 3 片外剥苞叶 `corn-husk` 和近景玉米须、向日葵的花盘与金黄舌状花冠/总苞；胡萝卜肉质直根与包菜结球菜心作为 `Fruit_01` 主收获体），局部坐标原点精准置于 Stage 4 果蒂挂接点 `pivot = [px, py, pz]`。
    - 运行时与形态键烘焙通过 `rig.evalCache` 共享单次整株求值结果，`Crop_Body` 与全部 `Fruit_01..0N` 零额外求值开销、零接缝残差（`restStage4Residual === 0`）。
 2. **三种游戏引擎导出与采摘交互模式（GLB / Split glTF / UE5 FBX 7.4 全格式一致）**：
    - **单网格骨骼采摘（`mode: 'merged'`，默认推荐，1 Draw Call）**：合并为单个 `SkeletalMesh`（单材质），自动绑定 `Root` 父骨骼与 `Bone_Fruit_01 .. Bone_Fruit_0N` 子骨骼（`Transform = M_world(bone)^-1`）。游戏内保持 1 Draw Call 播放全部 6 段生长动画，采摘第 $k$ 颗果实时直接调用 `HideBoneByName("Bone_Fruit_01")` 或将 `Bone_Fruit_01` 缩放至 `(0,0,0)` / 绕果蒂旋转摇晃，并通过 `GetSocketLocation("Bone_Fruit_01")` 在果蒂位置生成掉落物。

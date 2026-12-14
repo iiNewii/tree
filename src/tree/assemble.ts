@@ -1,7 +1,7 @@
 ﻿import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, MathUtils, Mesh, MeshStandardMaterial, Vector2, type Material, type Object3D, type Texture } from 'three'
 import { applyBirchWoodSurface, makeBirchBarkMaterial } from '../assembly/birch-bark'
 import { buildMeadowBirchStructure } from '../assembly/birch-structure'
-import { exportGlb, type ExportGlbOptions } from '../export-glb'
+import { exportAnimatedPlantGlb, exportGlb, type ExportGlbOptions } from '../export-glb'
 import { Batch } from '../mesh'
 import { makeLeafMaterial } from '../broadleaf/leaf-material'
 import { computeLeafPlacement, remeshLeafPlacement, type LeafPlacementCache, type Twig } from '../broadleaf/leaves'
@@ -10,7 +10,7 @@ import { makeBarkMaterial, makePetalMaterial, makeStemMaterial } from './bark-ma
 import { buildBamboo } from './bamboo'
 import { buildBotanicalPlant } from './botanical-plants'
 import { getBotanicalTexture } from './botanical-textures'
-import { buildCropPlant } from './crop'
+import { buildCropPlant, type CropHarvestFruitInfo } from './crop'
 import { buildFlowerBed } from './flowerbed'
 import { buildAmbientPetals, buildFlowers, sitesFromGeometry, sitesFromLeafCards, type FoliageSite } from './flowers'
 import { buildFronds } from './fronds'
@@ -275,6 +275,23 @@ export interface BuildTreeOptions {
   hostIndex?: HostMeshIndex
 }
 
+function bindCropFruit(mesh: Mesh, info: CropHarvestFruitInfo) {
+  mesh.name = info.meshName
+  mesh.position.fromArray(info.pivot)
+  Object.assign(mesh.userData, {
+    role: 'fruit',
+    harvestBoneIndex: info.index + 1,
+    harvestBoneName: info.boneName,
+    cropFruitIndex: info.index,
+    cropFruitId: info.id,
+    attachmentPivot: info.pivot,
+    fruitCenter: info.center,
+    fruitRadius: info.radius,
+    ripeAtStage4: info.ripeAtStage4,
+    noReceiveShadow: true,
+  })
+}
+
 export function buildTree(
   spec: TreeSpec,
   textures: TreeTextures,
@@ -472,7 +489,7 @@ export function buildTree(
   let cropMesh: Mesh | undefined
   let cropMat: MeshStandardMaterial | undefined
   let cropSoilMesh: Mesh | undefined
-  let cropSoilMat: MeshStandardMaterial | undefined
+  const cropFruits: Mesh[] = []
   let coniferFrondMesh: Mesh | undefined
   let coniferFrondMat: MeshStandardMaterial | undefined
   let flowerOverlayMesh: Mesh | undefined
@@ -923,18 +940,8 @@ export function buildTree(
     meshes.push(cropMesh)
     for (const fp of cropRes.fruitParts) {
       const fMesh = new Mesh(fp.geometry, cropMat)
-      fMesh.name = fp.info.meshName
-      fMesh.position.set(fp.info.pivot[0], fp.info.pivot[1], fp.info.pivot[2])
-      fMesh.userData.role = 'fruit'
-      fMesh.userData.harvestBoneIndex = fp.info.index + 1
-      fMesh.userData.harvestBoneName = fp.info.boneName
-      fMesh.userData.cropFruitIndex = fp.info.index
-      fMesh.userData.cropFruitId = fp.info.id
-      fMesh.userData.attachmentPivot = fp.info.pivot
-      fMesh.userData.fruitCenter = fp.info.center
-      fMesh.userData.fruitRadius = fp.info.radius
-      fMesh.userData.ripeAtStage4 = fp.info.ripeAtStage4
-      fMesh.userData.noReceiveShadow = true
+      bindCropFruit(fMesh, fp.info)
+      cropFruits.push(fMesh)
       meshes.push(fMesh)
     }
     group.userData.cropHarvestFruits = cropRes.rigData.harvestFruits ?? []
@@ -1408,10 +1415,27 @@ export function buildTree(
       } else if (crop && cropMesh && cropMat) {
         const cropRes = buildCropPlant(nextSpec.crop ?? defaultCrop, nextSpec.seed, nextOpt)
         cropMat.map = cropRes.material.map
+        cropMat.normalMap = cropRes.material.normalMap
+        cropMat.roughnessMap = cropRes.material.roughnessMap
         cropMat.needsUpdate = true
         cropRes.material.dispose()
         cropRes.soilMaterial?.dispose()
         swapMeshGeometry(cropMesh, cropRes.cropGeometry)
+        // The new body, fruits and pivots must reference the same growth rig.
+        // Keep existing mesh identities and picking state when possible.
+        while (cropFruits.length > cropRes.fruitParts.length) removeMeshFromLive(cropFruits.pop())
+        for (const { info, geometry } of cropRes.fruitParts) {
+          const existing = cropFruits[info.index]
+          if (existing) {
+            swapMeshGeometry(existing, geometry)
+            bindCropFruit(existing, info)
+          } else {
+            const mesh = new Mesh(geometry, cropMat)
+            bindCropFruit(mesh, info)
+            cropFruits.push(addMeshToLive(mesh))
+          }
+        }
+        group.userData.cropHarvestFruits = cropRes.rigData.harvestFruits ?? []
         if (cropRes.soilGeometry) {
           if (cropSoilMesh) {
             swapMeshGeometry(cropSoilMesh, cropRes.soilGeometry)
@@ -1462,7 +1486,7 @@ export function buildTree(
           if (flowerOverlayMesh) { removeMeshFromLive(flowerOverlayMesh); flowerOverlayMesh = undefined }
           stats.flowers = 0
         }
-      } else if (!lotus && !flowerbed && !botanical && !underwater && !vine) {
+      } else if (!lotus && !flowerbed && !botanical && !underwater && !vine && !crop) {
         if (flowerOverlayMesh) { removeMeshFromLive(flowerOverlayMesh); flowerOverlayMesh = undefined }
         stats.flowers = 0
       }
@@ -1731,16 +1755,7 @@ export function buildTree(
         cm.userData.noReceiveShadow = true
         for (const fp of cropRes.fruitParts) {
           const fm = addCloneMesh(fp.geometry, cMat, fp.info.meshName, 'fruit')
-          fm.position.set(fp.info.pivot[0], fp.info.pivot[1], fp.info.pivot[2])
-          fm.userData.harvestBoneIndex = fp.info.index + 1
-          fm.userData.harvestBoneName = fp.info.boneName
-          fm.userData.cropFruitIndex = fp.info.index
-          fm.userData.cropFruitId = fp.info.id
-          fm.userData.attachmentPivot = fp.info.pivot
-          fm.userData.fruitCenter = fp.info.center
-          fm.userData.fruitRadius = fp.info.radius
-          fm.userData.ripeAtStage4 = fp.info.ripeAtStage4
-          fm.userData.noReceiveShadow = true
+          bindCropFruit(fm, fp.info)
         }
         cloneGroup.userData.cropHarvestFruits = cropRes.rigData.harvestFruits ?? []
         if (cropRes.soilGeometry) {
@@ -2048,7 +2063,9 @@ export function buildTree(
       }
       return handled
     },
-    exportGlb: (options?: ExportGlbOptions) => exportGlb(group, options),
+    exportGlb: (options?: ExportGlbOptions) => crop
+      ? exportAnimatedPlantGlb(group, options)
+      : exportGlb(group, options),
     dispose() {
       const disposedGeos = new Set<BufferGeometry>()
       for (const m of meshes) {

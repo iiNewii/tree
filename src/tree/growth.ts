@@ -3416,8 +3416,13 @@ export class PlantGrowthRig {
     let restMaxResidual = 0
     const samples: GrowthProbeSample[] = []
 
-    for (let s = 0; s < N; s++) {
-      const p = s / (N - 1)
+    // A farm clip can end with a withered plant or cover just one transition.
+    // Probe its actual rest pose separately, without replacing any timeline sample.
+    const staged = spec.preset === 'farm-stages' || spec.fromStage !== undefined || spec.toStage !== undefined
+    const restIndex = staged ? N : N - 1
+    for (let s = 0; s <= restIndex; s++) {
+      const restOnly = s === N
+      const p = restOnly ? 1 : s / (N - 1)
       let sMinY = Infinity, sMaxY = -Infinity, sMaxR = 0, dispSum = 0
       for (const b of this.bindings) {
         const base = b.basePos
@@ -3425,7 +3430,8 @@ export class PlantGrowthRig {
         const vc = (base.length / 3) | 0
         if (vc === 0) continue
         const sub = scratch.subarray(0, base.length)
-        this.evaluateBindingForSpec(b, p, spec, sub, false)
+        if (restOnly) this.evaluateBindingAtStage(b, 4, spec, sub, false)
+        else this.evaluateBindingForSpec(b, p, spec, sub, false)
         for (let i = 0; i < vc; i++) {
           const i3 = i * 3
           const lx = sub[i3], ly = sub[i3 + 1], lz = sub[i3 + 2]
@@ -3441,9 +3447,10 @@ export class PlantGrowthRig {
           const dx = lx - base[i3], dy = ly - base[i3 + 1], dz = lz - base[i3 + 2]
           const dist = Math.hypot(dx, dy, dz)
           dispSum += dist
-          if (s === N - 1 && dist > restMaxResidual) restMaxResidual = dist
+          if (s === restIndex && dist > restMaxResidual) restMaxResidual = dist
         }
       }
+      if (restOnly) continue
       if (!Number.isFinite(sMinY)) { sMinY = 0; sMaxY = 0 }
       if (sMinY < minSampledY) minSampledY = sMinY
       const h = Math.max(0, sMaxY - sMinY)

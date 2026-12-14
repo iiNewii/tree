@@ -786,7 +786,10 @@ describe('Electron Dual-Mode Server & MCP Protocol', () => {
 
     // 4) Explicit opt-out (exportGrowthAnimation: false or stageExportMode: 'static-stage') is still respected
     await executeMcpTool('tree_export_glb', { exportGrowthAnimation: false }, bridgeCall)
-    expect(lastExportOpts.tree.exportGrowthAnimation).toBeUndefined()
+    expect(lastExportOpts.tree.exportGrowthAnimation).toBe(false)
+    expect(lastExportOpts.tree.stageExportMode).toBeUndefined()
+    await executeMcpTool('tree_export_glb', { stageExportMode: 'static-stage', staticStage: 3 }, bridgeCall)
+    expect(lastExportOpts.tree).toMatchObject({ exportGrowthAnimation: false, stageExportMode: 'static-stage', staticStage: 3 })
 
     // 5) Zero-arg scene_export_glb and clay_export_glb also bake growth animation by default
     await executeMcpTool('scene_export_glb', {}, bridgeCall)

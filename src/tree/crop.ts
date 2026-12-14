@@ -257,9 +257,24 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
   const cRipeDeep = cRipe.clone().lerp(new Color('#7d110f'), 0.54)
   const cRipeHighlight = cRipe.clone().lerp(new Color('#ff8563'), 0.36)
 
-  const cCornCrevice = new Color('#9e5204')
-  const cCornBody = new Color('#eda00b')
-  const cCornCrown = new Color('#ffd638')
+  const cCarrotDeep = new Color('#c94808')
+  const cCarrotBody = cRipe.clone().lerp(new Color('#f56e16'), 0.45)
+  const cCarrotShoulder = new Color('#ffa33e')
+  const cCarrotCollar = new Color('#7ba32a')
+  const cCabRib = new Color('#eefae0')
+  const cCabBase = new Color('#b4ea78')
+  const cCabMid = cRipe.clone().lerp(new Color('#72cf3e'), 0.55)
+  const cCabCrown = new Color('#3f9e2c')
+  const cEggDeep = new Color('#240738')
+  const cEggBody = cRipe.clone().lerp(new Color('#5a1885'), 0.48)
+  const cEggUpper = new Color('#9c3ec2')
+
+  const cCornCrevice = cRipe.clone().multiplyScalar(0.32)
+  const cCornBody = cRipe.clone().lerp(new Color('#ffad05'), 0.32)
+  const cCornCrown = cRipe.clone().lerp(new Color('#fff18a'), 0.58)
+  const cPumpValley = cRipe.clone().lerp(new Color('#822504'), 0.72)
+  const cPumpBody = cRipe.clone().lerp(new Color('#eb690c'), 0.16)
+  const cPumpCrest = cRipe.clone().lerp(new Color('#ffb431'), 0.72)
 
   const cSunCenter = new Color('#361a0b')
   const cSunMid = new Color('#7a4316')
@@ -464,6 +479,19 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
         }
 
         case 4: { // Unripe Jade-Cream -> Warm Apricot-Coral Ripening Fruit
+          if (spec.species === 'pumpkin') {
+            const rib = 0.5 + 0.5 * Math.cos(lu * Math.PI * 16)
+            const stripe = 0.5 + 0.5 * Math.cos(lu * Math.PI * 48 + Math.sin(lv * 24) * 0.38)
+            const fleck = stripe ** 6 * rib * (0.13 + 0.07 * Math.sin(lv * 62 + lu * 127))
+            const light = 0.54 + 0.30 * rib + 0.22 * lv
+            r = cUnripe.r * light + fleck
+            g = cUnripe.g * light + fleck
+            b = cUnripe.b * light + fleck * 0.35
+            h = 0.34 + 0.40 * rib + 0.034 * stripe
+            rgh = 0.49
+            nScale = 1.26
+            break
+          }
           const ripeMix = MathUtils.smoothstep(lu, 0.28, 0.76) * 0.95
           const dome = MathUtils.smoothstep(lv, 0.05, 0.86)
           r = MathUtils.lerp(cUnripe.r, cApricot.r, ripeMix) * (0.86 + 0.18 * dome)
@@ -516,23 +544,17 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
             nScale = 2.4
           } else if (spec.species === 'corn') {
             // Rich butter-gold sweet-corn kernels (proper linear-RGB `Color` stops -> glowing golden-amber, never washed-out white!)
-            const kRows = 16, kCols = 12
-            const rIdx = Math.floor(lv * kRows)
-            const kx = ((lu * kCols) + (rIdx & 1) * 0.18) % 1
-            const ky = (lv * kRows) % 1
-            const dx = Math.abs(kx - 0.5) * 2
-            const dy = Math.abs(ky - 0.5) * 2
-            const kernelDome = Math.pow(Math.max(0, (1 - Math.pow(dx, 2.4)) * (1 - Math.pow(dy, 2.2))), 0.48)
-            h = clamp01(0.24 + 0.66 * kernelDome)
-            r = MathUtils.lerp(cCornCrevice.r, cCornBody.r, kernelDome)
-            g = MathUtils.lerp(cCornCrevice.g, cCornBody.g, kernelDome)
-            b = MathUtils.lerp(cCornCrevice.b, cCornBody.b, kernelDome)
-            const specCrown = Math.pow(kernelDome, 3.0) * 0.45
-            r = MathUtils.lerp(r, cCornCrown.r, specCrown)
-            g = MathUtils.lerp(g, cCornCrown.g, specCrown)
-            b = MathUtils.lerp(b, cCornCrown.b, specCrown)
-            rgh = 0.36 - kernelDome * 0.10
-            nScale = 2.6
+            // Aligned files of broad, rounded kernels.
+            const dx = Math.abs((lu * 14) % 1 - 0.5) * 2
+            const dy = Math.abs((lv * 19) % 1 - 0.5) * 2
+            const dome = Math.pow(Math.max(0, (1 - dx ** 3) * (1 - dy ** 3)), 0.55)
+            const crown = dome ** 3 * (0.46 + 0.12 * Math.sin(lu * 88 + lv * 65))
+            h = 0.32 + 0.40 * dome
+            r = MathUtils.lerp(MathUtils.lerp(cCornCrevice.r, cCornBody.r, dome), cCornCrown.r, crown)
+            g = MathUtils.lerp(MathUtils.lerp(cCornCrevice.g, cCornBody.g, dome), cCornCrown.g, crown)
+            b = MathUtils.lerp(MathUtils.lerp(cCornCrevice.b, cCornBody.b, dome), cCornCrown.b, crown)
+            rgh = 0.48 - dome * 0.12
+            nScale = 1.35
           } else if (spec.species === 'sunflower') {
             // Rich espresso-chocolate -> toasted amber-gold embossed Fibonacci seed cushion!
             const s1 = Math.abs(Math.sin((lu * 16 + lv * 18) * Math.PI))
@@ -575,10 +597,6 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
             nScale = 2.0
           } else if (spec.species === 'carrot') {
             // `ShuCai003_B`: Appetizing glowing tangerine-orange carrot taproot with horizontal lenticel root rings & subtle green-bronze root collar!
-            const cCarrotDeep = new Color('#c94808')
-            const cCarrotBody = cRipe.clone().lerp(new Color('#f56e16'), 0.45)
-            const cCarrotShoulder = new Color('#ffa33e')
-            const cCarrotCollar = new Color('#7ba32a')
             const ringPhase = Math.sin(lv * Math.PI * 15 + Math.sin(lu * Math.PI * 4) * 0.65)
             const lenticel = Math.pow(Math.max(0, -ringPhase), 2.4) * (0.35 + 0.65 * Math.sin(lu * Math.PI * 6 + lv * 9))
             h = clamp01(0.56 - lenticel * 0.24 + 0.04 * Math.cos(lu * Math.PI * 8))
@@ -601,10 +619,6 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
             nScale = 1.85
           } else if (spec.species === 'cabbage') {
             // `ShuCai002_B`: Vibrant chartreuse-jade wrapped cabbage heart with 3 sweeping ivory-cream vertical midribs & leaf-wrap seams!
-            const cCabRib = new Color('#eefae0')
-            const cCabBase = new Color('#b4ea78')
-            const cCabMid = cRipe.clone().lerp(new Color('#72cf3e'), 0.55)
-            const cCabCrown = new Color('#3f9e2c')
             const wrapAngle = lu * 3.0 + (1 - lv) * 0.55
             const wrapFrac = wrapAngle - Math.floor(wrapAngle)
             const midrib = Math.exp(-Math.pow((wrapFrac - 0.5) * 5.2, 2)) * (1 - 0.35 * lv)
@@ -628,9 +642,6 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
             nScale = 2.0
           } else if (spec.species === 'pumpkin') {
             // `ShuCai006_B`: Plump 8-ribbed harvest-orange pumpkin with warm golden-amber crests, sienna valleys & satin gourd rind!
-            const cPumpValley = new Color('#9e3304')
-            const cPumpBody = cRipe.clone().lerp(new Color('#eb690c'), 0.48)
-            const cPumpCrest = new Color('#ffa228')
             const ribWave = Math.cos(lu * Math.PI * 16)
             const ribCushion = Math.pow(0.5 + 0.5 * ribWave, 0.72)
             const valley = Math.pow(Math.max(0, -ribWave), 2.2)
@@ -652,9 +663,6 @@ export function makeCropPbrMaps(spec: CropSpec): CropPbrTextureSet {
             nScale = 2.1
           } else if (spec.species === 'eggplant') {
             // `ShuCai004_B`: Ultra-glossy ceramic royal-purple / aubergine skin with soft magenta-violet upper gradient!
-            const cEggDeep = new Color('#240738')
-            const cEggBody = cRipe.clone().lerp(new Color('#5a1885'), 0.48)
-            const cEggUpper = new Color('#9c3ec2')
             h = 0.50 + 0.03 * Math.cos(lu * Math.PI * 8)
             const bodyGrad = MathUtils.smoothstep(lv, 0.08, 0.82)
             r = MathUtils.lerp(cEggDeep.r, cEggBody.r, 0.34 + 0.66 * bodyGrad)
@@ -907,6 +915,13 @@ function evalMgStagePulse(s: number, overshoot: number): number {
 // Developmental Phytomer & Sculpted Organ Data Structures
 // ---------------------------------------------------------------------------
 
+// Local displacements in fruit radii, from the runner up and over the
+// shoulder to the stem basin. Their sum is (1.34, 1.38).
+const GOURD_ARCH = [[0.04, 0.87], [0.23, 0.62], [0.36, 0.32], [0.38, 0.07]] as const
+const GOURD_NECK = [[0.24, -0.04], [0.12, -0.17], [-0.03, -0.29]] as const
+const GOURD_REACH = [...GOURD_ARCH, ...GOURD_NECK].reduce((sum, [x]) => sum + x, 0)
+const GOURD_SOCKET_Y = 1.38
+
 export type CropAxisKind = 'main' | 'branch' | 'truss' | 'pedicel' | 'tassel'
 
 export interface CropPhytomerAxis {
@@ -930,6 +945,8 @@ export interface CropPhytomerAxis {
   wiltStartS: number
   wiltEndS: number
   downstreamFruits: Int32Array
+  gourdIndex?: number
+  gourdNeck?: boolean
   vertStart: number
   radialSegs: number
   ochreRings: number
@@ -974,6 +991,7 @@ export interface CropPlumpLeafDef {
   matArch: number
   matDroop: number
   huskPeelRad: number
+  earIndex?: number
   vertStart: number
   ringCols: number
   greenSegs: number
@@ -1003,6 +1021,7 @@ export interface CropFloralStarDef {
 
 export interface CropFruitDef {
   species: CropSpecies
+  silkStart?: number
   axisId: number
   nodeIdx: number
   radius: number
@@ -1055,6 +1074,9 @@ export interface CropRigScratch {
   axisTotLen: Float32Array
   axisBoundary: Float32Array
   fruitMass: Float32Array
+  fruitWidth: Float32Array
+  fruitHeight: Float32Array
+  earTilt: Float32Array
   rachisPos: Float32Array
   rachisTan: Float32Array
   rachisSide: Float32Array
@@ -1182,6 +1204,7 @@ function allocateAxisTubeTopology(
   ochreRings: number,
   greenRings: number,
   hasTipCap: boolean,
+  stemTile: OrganTileId,
 ): number {
   const vertStart = (acc.pos.length / 3) | 0
   const stride = radialSegs + 1
@@ -1203,7 +1226,7 @@ function allocateAxisTubeTopology(
   for (let r = 0; r < greenRings; r++) {
     const p = r / (greenRings - 1)
     const sh = 0.90 + 0.10 * p
-    for (let s = 0; s <= radialSegs; s++) pushDummyVert(acc, 1, s / radialSegs, p, sh)
+    for (let s = 0; s <= radialSegs; s++) pushDummyVert(acc, stemTile, s / radialSegs, p, sh)
   }
   for (let r = 0; r < greenRings - 1; r++) {
     for (let s = 0; s < radialSegs; s++) {
@@ -1214,7 +1237,7 @@ function allocateAxisTubeTopology(
 
   if (hasTipCap) {
     const topRing = b1Base + (greenRings - 1) * stride
-    const tipV = pushDummyVert(acc, 1, 0.5, 0.98, 1.00)
+    const tipV = pushDummyVert(acc, stemTile, 0.5, 0.98, 1.00)
     for (let s = 0; s < radialSegs; s++) acc.idx.push(topRing + s, topRing + s + 1, tipV)
   }
   return vertStart
@@ -1411,6 +1434,24 @@ function allocateFruitTopology(
   return vertStart
 }
 
+const SILK_STRANDS = 4, SILK_SEGMENTS = 5, SILK_SIDES = 5
+const SILK_VERTS = SILK_STRANDS * (SILK_SEGMENTS + 1) * SILK_SIDES
+
+function allocateCornSilk(acc: MeshAcc): number {
+  const start = acc.pos.length / 3
+  for (let k = 0; k < SILK_STRANDS; k++) {
+    for (let i = 0; i <= SILK_SEGMENTS; i++) {
+      const ring = acc.pos.length / 3
+      for (let j = 0; j < SILK_SIDES; j++) {
+        const a = pushDummyVert(acc, 10, 0.24 + 0.12 * k, i / SILK_SEGMENTS, 0.94 - 0.2 * i / SILK_SEGMENTS)
+        const b = ring + (j + 1) % SILK_SIDES
+        if (i < SILK_SEGMENTS) acc.idx.push(a, b, b + SILK_SIDES, a, b + SILK_SIDES, a + SILK_SIDES)
+      }
+    }
+  }
+  return start
+}
+
 function allocateSeedTopology(acc: MeshAcc): number {
   const vertStart = (acc.pos.length / 3) | 0
   const lon = 8, lat = 4, stride = lon + 1
@@ -1429,6 +1470,25 @@ function allocateSeedTopology(acc: MeshAcc): number {
   return vertStart
 }
 
+function moundHeight(radius: number, t: number) {
+  return t >= 1 ? 0 : radius * 0.14 * Math.pow(Math.cos(t * Math.PI * 0.5), 0.65)
+}
+
+// Sample the sloping mound under the lower quarter of the fruit. Outside
+// the mound a trailing pumpkin rests directly on the plot floor.
+function pumpkinSupportY(radius: number, x: number, z: number, width: number, height: number) {
+  const distance = (Math.abs(x) ** 3.2 + Math.abs(z) ** 3.2) ** (1 / 3.2)
+  let contact = 0
+  for (let i = 0; i <= 4; i++) {
+    const angle = i * Math.PI / 16
+    const cos = Math.cos(angle)
+    const inward = width * 1.08 * (1 + 0.16 * cos * cos) * Math.sin(angle)
+    const t = Math.max(0, distance - inward) / (0.96 * radius)
+    contact = Math.max(contact, 0.94 * moundHeight(radius, t) - height * 0.8 * (1 - cos))
+  }
+  return contact
+}
+
 function buildSoilMoundGeometry(radius: number): { geo: BufferGeometry; apexY: number } {
   const lon = 24, lat = 5
   const bedH = radius * 0.14
@@ -1442,8 +1502,7 @@ function buildSoilMoundGeometry(radius: number): { geo: BufferGeometry; apexY: n
 
   for (let ir = 0; ir <= lat; ir++) {
     const t = ir / lat
-    const profile = Math.cos(t * Math.PI * 0.5)
-    const yBase = ir === lat ? 0 : bedH * Math.pow(profile, 0.65)
+    const yBase = moundHeight(radius, t)
     for (let ia = 0; ia <= lon; ia++) {
       const phi = (ia / lon) * Math.PI * 2
       const r = t * superR(phi)
@@ -1631,7 +1690,7 @@ export function buildCropPlant(
     const ochreRings = cfg.ochreRings ?? Math.max(4, N + 1)
     const greenRings = cfg.greenRings ?? Math.max(5, N + 2)
     const hasTipCap = cfg.hasTipCap ?? true
-    const vertStart = allocateAxisTubeTopology(acc, radialSegs, ochreRings, greenRings, hasTipCap)
+    const vertStart = allocateAxisTubeTopology(acc, radialSegs, ochreRings, greenRings, hasTipCap, cfg.kind === 'tassel' ? 3 : 1)
     const id = axes.length
     axes.push({
       id,
@@ -1689,6 +1748,7 @@ export function buildCropPlant(
     matArch?: number
     matDroop?: number
     huskPeelRad?: number
+    earIndex?: number
     greenSegs?: number
     ochreSegs?: number
   }) => {
@@ -1725,6 +1785,7 @@ export function buildCropPlant(
       matArch: cfg.matArch ?? 0.34,
       matDroop: cfg.matDroop ?? 0.44,
       huskPeelRad: cfg.huskPeelRad ?? 0,
+      earIndex: cfg.earIndex,
       vertStart,
       ringCols: LEAF_RING_COLS,
       greenSegs: gSeg,
@@ -1765,9 +1826,20 @@ export function buildCropPlant(
     }
   }
 
-  const leafTarget = Math.max(5, Math.round(spec.leafCount * keepRatio))
-  const fruitTarget = Math.max(1, Math.round(spec.fruitCount * keepRatio))
+  // Keep harvest slots stable across LODs. Reduce fruit tessellation instead.
+  const fruitTarget = Math.max(1, Math.round(spec.fruitCount))
   const flowerTarget = Math.max(fruitTarget, Math.round(spec.flowerCount * keepRatio))
+
+  const fruitSurface = (u: number, lon: number, ripe = 10, green = 7, dry = 6) => {
+    const lonSegs = detail >= 0.6 ? lon : Math.max(10, Math.round(lon * 0.7))
+    const ripeSegs = detail >= 0.6 ? ripe : Math.max(6, Math.round(ripe * 0.62))
+    const unripeSegs = detail >= 0.6 ? green : 5
+    const witherSegs = detail >= 0.6 ? dry : 4
+    return {
+      vertStart: allocateFruitTopology(acc, lonSegs, witherSegs, ripeSegs, unripeSegs, u),
+      lonSegs, witherSegs, ripeSegs, unripeSegs,
+    }
+  }
 
   const axisFruits = new Map<number, number[]>()
   const registerDownstreamFruit = (leafAxisId: number, fruitIdx: number) => {
@@ -1901,7 +1973,7 @@ export function buildCropPlant(
         axisId: petAxis,
         nodeIdx: 2,
         azimuth: az,
-        radialOffset: stemR * 0.45,
+        radialOffset: 0.0015,
         length: termLen,
         width: termLen * 0.66,
         sOn: birthS + 0.06,
@@ -1928,7 +2000,7 @@ export function buildCropPlant(
           axisId: petAxis,
           nodeIdx: 1,
           azimuth: az + side * 1.44,
-          radialOffset: stemR * 0.88,
+          radialOffset: 0.0015,
           sideRollRad: side * 0.34,
           length: latLen,
           width: latLen * 0.58,
@@ -1953,14 +2025,14 @@ export function buildCropPlant(
     // Mid-High Stake-Hugging Tomato Cluster & Bold 5-Star Golden Blossoms (`ShuCai007 L2 & L3`!)
     const heroFruitCount = Math.min(5, fruitTarget)
     const totalFloral = Math.max(heroFruitCount, Math.min(6, flowerTarget))
-    const tomatoWindowOffsets = [-0.36, 0.44, -1.14, 1.18, 2.28, -2.24]
+    const tomatoWindowOffsets = [-0.94, 0.78, -0.30, 1.47, -1.62, 0.32]
     for (let k = 0; k < totalFloral; k++) {
       const frac = totalFloral > 1 ? k / (totalFloral - 1) : 0.4
       const az = heroAz + tomatoWindowOffsets[k % tomatoWindowOffsets.length]
       const ox = Math.cos(az), oz = Math.sin(az)
       // Anchor on nodes `3..6` (`mid-to-upper vine`, NEVER dragging on the ground!) with compact curved pedicels!
-      const pNode = Math.min(N - 1, 3 + Math.floor(frac * (N - 3.6)))
-      const reach = spec.spread * (0.24 - 0.04 * frac)
+      const pNode = 3 + Math.floor(k / 2) * 2
+      const reach = Math.max(spec.spread * 0.46, spec.fruitSize * 2.46) * (1 - 0.14 * frac)
       const pedOn = 2.05 + frac * 0.32
 
       const pedId = addAxis({
@@ -2053,11 +2125,7 @@ export function buildCropPlant(
           sWiltEnd: 4.86 + frac * 0.10,
           outDirX: ox,
           outDirZ: oz,
-          vertStart: allocateFruitTopology(acc, 16, 4, 6, 3, isApricotRipening ? 0.84 : 0.18),
-          lonSegs: 16,
-          witherSegs: 4,
-          ripeSegs: 6,
-          unripeSegs: 3,
+          ...fruitSurface(isApricotRipening ? 0.84 : 0.18, 20),
         })
         registerDownstreamFruit(pedId, fIdx)
       }
@@ -2173,14 +2241,14 @@ export function buildCropPlant(
     }
 
     // Front Amphitheater Hero Presentation Window: Arching Berry Cymes + Rounded 5-Petal White Rosaceae Blossoms!
-    const berryCount = Math.min(4, Math.max(2, fruitTarget))
-    const heroSlotOffsets = [-0.48, 0.16, 0.66, -0.94, 1.08]
-    const totalCymes = Math.min(5, Math.max(berryCount, Math.min(4, flowerTarget)))
+    const berryCount = Math.min(4, fruitTarget)
+    const heroSlotOffsets = [-0.37, 0.32, 1.03, -1.10, 1.66]
+    const totalCymes = berryCount
     for (let k = 0; k < totalCymes; k++) {
       const frac = totalCymes > 1 ? k / (totalCymes - 1) : 0.4
       const az = heroAz + heroSlotOffsets[k % heroSlotOffsets.length]
       const ox = Math.cos(az), oz = Math.sin(az)
-      const stalkL = spec.spread * (0.46 + (k % 2) * 0.08)
+      const stalkL = Math.max(spec.fruitSize * 3.55, spec.spread * 0.59) * (k % 2 ? 0.98 : 1.07)
       const sBase = 2.04 + frac * 0.26
 
       const cymeId = addAxis({
@@ -2269,18 +2337,14 @@ export function buildCropPlant(
           sWiltEnd: 4.86 + frac * 0.10,
           outDirX: ox,
           outDirZ: oz,
-          vertStart: allocateFruitTopology(acc, 14, 4, 6, 3, 0.10),
-          lonSegs: 14,
-          witherSegs: 4,
-          ripeSegs: 6,
-          unripeSegs: 3,
+          ...fruitSurface(0.10, 18),
         })
         registerDownstreamFruit(cymeId, fIdx)
       }
     }
 
-    // Two proud upper-crown rounded 5-petal Rosaceae blossoms framing the crown cathedral!
-    for (let fb = 0; fb < 2; fb++) {
+    // Allocate the remaining flower budget to the crown above the fruit.
+    for (let fb = 0; fb < Math.min(2, flowerTarget - berryCount); fb++) {
       const fAz = heroAz + (fb === 0 ? -0.24 : 0.52)
       const fdx = Math.cos(fAz), fdz = Math.sin(fAz)
       const keepAtS4 = fb === 0 && spec.indeterminate
@@ -2335,7 +2399,7 @@ export function buildCropPlant(
 
     const stalkH = spec.height * 0.62
     const stemR = Math.min(0.020, Math.max(0.013, spec.stemRadius * 0.62))
-    const L = MathUtils.clamp(leafTarget, 5, 11)
+    const L = resolveStylizedLeafBudget('sunflower', spec.leafCount, keepRatio)
     const N = L + 2
     const hypLen = Math.min(0.11, Math.max(0.075, stalkH * 0.12))
     const remH = Math.max(0.20, stalkH - hypLen)
@@ -2501,20 +2565,16 @@ export function buildCropPlant(
         sWiltEnd: 4.90,
         outDirX: face[0],
         outDirZ: face[2],
-        vertStart: allocateFruitTopology(acc, 18, 4, 6, 3, 0.20),
-        lonSegs: 18,
-        witherSegs: 4,
-        ripeSegs: 6,
-        unripeSegs: 3,
+        ...fruitSurface(0.20, 22),
       })
       registerDownstreamFruit(axId, fIdx)
     }
 
     const heroHeadR = Math.max(0.24, spec.spread * 0.68)
-    const heroDiscR = heroHeadR * 0.46
+    const heroDiscR = Math.min(heroHeadR * 0.60, spec.fruitSize * 0.90)
     emitCapitulum(mainId, N, heroHeadR, heroDiscR, [sunX * 0.90, 0.42, sunZ * 0.90], 0)
 
-    const sideHeads = Math.min(2, Math.max(0, flowerTarget - 1))
+    const sideHeads = Math.min(2, Math.max(0, spec.flowerCount - 1))
     const sidePerpX = sunZ, sidePerpZ = -sunX
     for (let sb = 0; sb < sideHeads; sb++) {
       const sgn = sb === 0 ? 1 : -1
@@ -2557,7 +2617,7 @@ export function buildCropPlant(
   // SPECIES 4: CHILI / SWEET BELL PEPPER — `桃花岛 ShuCai001` Stake-Hugging Broad Ovate Leaves + Blocky 4-Ribbed Bell Peppers!
   // =========================================================================
   else if (spec.species === 'chili') {
-    const bushH = Math.max(0.46, spec.height * 0.64)
+    const bushH = Math.max(0.46, spec.height * 0.76)
     const stemR = Math.min(0.011, Math.max(0.0072, spec.stemRadius * 0.64))
     const stakeX = -0.014 * bendX
     const stakeZ = -0.014 * bendZ
@@ -2596,9 +2656,9 @@ export function buildCropPlant(
     // Compact branches (`~8..11 cm`) so lush broad ovate leaves & plump bell peppers hug the wooden stake like `ShuCai001`!
     const branchIds: { id: number; az: number }[] = []
     for (let b = 0; b < 4; b++) {
-      const az = baseYaw + (b / 4) * Math.PI * 2 + 0.34
+      const az = heroAz + 1.30 + b * 1.28
       const dx = Math.cos(az), dz = Math.sin(az)
-      const brL = spec.spread * 0.30
+      const brL = spec.spread * 0.39
       const bOn = 1.40 + (b % 2) * 0.12
       const bid = addAxis({
         kind: 'branch',
@@ -2626,23 +2686,24 @@ export function buildCropPlant(
     const totalLeaves = resolveStylizedLeafBudget('chili', spec.leafCount, keepRatio)
     for (let k = 0; k < totalLeaves; k++) {
       const frac = k / Math.max(1, totalLeaves - 1)
-      const isCrown = k >= totalLeaves - 3
+      const crownIndex = k - (totalLeaves - 3)
+      const isCrown = crownIndex >= 0
       const br = branchIds[k % branchIds.length]
       const az = isCrown
-        ? heroAz + 0.55 + (k - (totalLeaves - 3)) * GOLDEN
-        : br.az + ((k < 4 ? 0 : 1) * 0.54 - 0.22)
+        ? heroAz + 1.22 + crownIndex * 1.84
+        : br.az + ((k < 4 ? 0 : 1) * 1.18 - 0.16)
       // Broad, generous curved pointed-ovate emerald leaves (`ShuCai001` proportions!)
       const lLen = Math.max(0.20, spec.leafSize * (isCrown ? 0.98 : 1.12))
-      const birthS = isCrown ? 1.98 + (k - (totalLeaves - 3)) * 0.10 : 1.08 + frac * 1.18
+      const birthS = isCrown ? 1.98 + crownIndex * 0.10 : Math.max(axes[br.id].sOn[1] + 0.04, 1.16 + frac * 1.16)
       addPlumpLeaf({
         contour: 'chili-ovate',
         axisId: isCrown ? mainId : br.id,
-        nodeIdx: isCrown ? (k === totalLeaves - 3 ? 4 : 5) : (k < 4 ? 1 : 2),
+        nodeIdx: isCrown ? 3 + crownIndex : (k < totalLeaves - 7 ? 1 : 2),
         azimuth: az,
-        radialOffset: stemR * 0.32,
+        radialOffset: 0.001,
         sideRollRad: ((k % 3) - 1) * 0.16,
         length: lLen,
-        width: lLen * 0.64,
+        width: lLen * (isCrown ? 0.46 : 0.55),
         sOn: birthS,
         sFull: Math.min(2.90, birthS + 0.56),
         sWiltStart: 4.06 + frac * 0.18,
@@ -2650,7 +2711,7 @@ export function buildCropPlant(
         brightnessMul: isCrown ? 1.00 : 0.94,
         tipWarmthMinV: isCrown ? 0.10 : 0.04,
         budElevRad: 1.06,
-        matElevRad: isCrown ? 0.34 + (k - (totalLeaves - 3)) * 0.08 : 0.08 + frac * 0.18,
+        matElevRad: isCrown ? 0.29 + crownIndex * 0.08 : 0.22 + frac * 0.40,
         ageDriftRad: 0.08,
         wiltDropRad: 1.02,
         matArch: 0.42,
@@ -2661,19 +2722,19 @@ export function buildCropPlant(
     // 3 to 4 Plump Blocky-Heart 4-Ribbed Coral Bell Peppers Snug Around the Stake (`ShuCai001 L3`!)
     const pepperCount = Math.min(4, fruitTarget)
     const totalFloral = Math.max(pepperCount, Math.min(6, flowerTarget))
-    const pepperWindowOffsets = [-0.34, 0.48, -1.16, 1.24, 2.30, -2.22]
+    const pepperWindowOffsets = [-1.06, 0.86, -0.35, 1.56, -1.84, 0.45]
     for (let k = 0; k < totalFloral; k++) {
       const frac = totalFloral > 1 ? k / (totalFloral - 1) : 0.4
       const az = heroAz + pepperWindowOffsets[k % pepperWindowOffsets.length]
       const ox = Math.cos(az), oz = Math.sin(az)
-      const pNode = Math.min(4, 2 + Math.floor(frac * 2.4))
+      const pNode = Math.min(5, 2 + Math.floor((k + 1) / 2))
       const pedOn = 2.06 + frac * 0.32
       // Anchor directly onto mid-upper main stem on compact curved green pedicels so peppers cluster snugly by the stake!
       const pedId = addAxis({
         kind: 'pedicel',
         parentAxis: mainId,
         parentNode: pNode,
-        matLengths: [spec.spread * 0.18, 0.030],
+        matLengths: [Math.max(spec.spread * 0.42, spec.fruitSize * 2.12), 0.034],
         sOn: [pedOn, pedOn + 0.08],
         sFull: [Math.min(2.90, pedOn + 0.44), Math.min(2.94, pedOn + 0.50)],
         restDirs: [[ox * 0.88, 0.46, oz * 0.88], [ox * 0.20, -0.98, oz * 0.20]],
@@ -2751,11 +2812,7 @@ export function buildCropPlant(
           sWiltEnd: 4.86 + frac * 0.10,
           outDirX: ox,
           outDirZ: oz,
-          vertStart: allocateFruitTopology(acc, 16, 4, 6, 3, isWarmApricot ? 0.86 : 0.14),
-          lonSegs: 16,
-          witherSegs: 4,
-          ripeSegs: 6,
-          unripeSegs: 3,
+          ...fruitSurface(isWarmApricot ? 0.86 : 0.14, 20),
         })
         registerDownstreamFruit(pedId, fIdx)
       }
@@ -2766,12 +2823,12 @@ export function buildCropPlant(
   // SPECIES 5: SWEET CORN — Jointed Culm + Sweeping Sword Ribbons + Golden Tassel & 3D Kernel Ears!
   // =========================================================================
   else if (spec.species === 'corn') {
-    const culmH = spec.height * 0.68
-    const stemR = Math.min(0.024, Math.max(0.015, spec.stemRadius * 0.72))
+    const culmH = spec.height * 0.81
+    const stemR = MathUtils.clamp(spec.stemRadius * 0.94, 0.009, 0.036)
     const totalLeaves = resolveStylizedLeafBudget('corn', spec.leafCount, keepRatio)
-    const N = totalLeaves + 1
-    const colLen = Math.min(0.12, Math.max(0.08, culmH * 0.12))
-    const remH = Math.max(0.24, culmH - colLen)
+    const N = totalLeaves + 2 // node 1 is reserved for the juvenile blade
+    const colLen = Math.min(0.105, culmH * 0.09)
+    const remH = culmH - colLen
     const weights: number[] = []
     for (let j = 1; j < N; j++) {
       const f = (j - 1) / Math.max(1, N - 2)
@@ -2812,50 +2869,37 @@ export function buildCropPlant(
       greenRings: 9,
     })
 
-    for (let c = 0; c < 2; c++) {
-      const az = baseYaw + c * Math.PI + 0.25
-      const pLen = Math.max(0.15, spec.leafSize * 0.34) * (c === 0 ? 1.0 : 0.80)
-      addPlumpLeaf({
-        contour: 'corn-ribbon',
-        axisId: mainId,
-        nodeIdx: 1,
-        azimuth: az,
-        radialOffset: stemR * 0.38,
-        length: pLen,
-        width: pLen * 0.26,
-        sOn: 0.06 + c * 0.12,
-        sFull: 0.80 + c * 0.12,
-        sWiltStart: 1.45 + c * 0.12,
-        sWiltEnd: 1.92 + c * 0.10,
-        sAbsciseStart: 1.72 + c * 0.06,
-        sAbsciseEnd: 1.98 + c * 0.04,
-        absciseTargetY: spec.soilMound ? Math.max(0.004, rootY * 0.45) : 0.003,
-        brightnessMul: 1.00,
-        tipWarmthMinV: 0.14,
-        budElevRad: 1.28,
-        matElevRad: 0.48,
-        ageDriftRad: 0.18,
-        wiltDropRad: 0.86,
-        matArch: 0.48,
-        matDroop: 0.74,
-      })
-    }
+    // The first juvenile blade unfurls from the coleoptile.
+    const seedBlade = Math.min(0.195, spec.height * 0.16)
+    addPlumpLeaf({
+      contour: 'corn-ribbon', axisId: mainId, nodeIdx: 1,
+      azimuth: heroAz - 1.25, length: seedBlade, width: seedBlade * 0.26,
+      sOn: 0.14, sFull: 0.9, sWiltStart: 1.3, sWiltEnd: 1.64,
+      sAbsciseStart: 1.62, sAbsciseEnd: 1.92, absciseTargetY: rootY,
+      budElevRad: 1.45, matElevRad: 0.84, matArch: 0.38, matDroop: 0.87,
+    })
 
     // Botanical Monocot Rule: strictly 1 sheathing ribbon blade per jointed culm node + spiral-distichous progression!
     for (let k = 0; k < totalLeaves; k++) {
       const frac = k / Math.max(1, totalLeaves - 1)
-      const nodeIdx = Math.min(N - 1, k + 1)
-      const az = heroAz + 0.88 + k * (Math.PI + 0.56)
+      const nodeIdx = k + 2
+      // Keep the two ranks on the flanks and rear at ear height.
+      const az = heroAz + Math.PI / 2 + k * Math.PI
+        + (k % 2 ? -1 : 1) * (0.18 + 0.55 * Math.sin(2.10 * k - 0.70))
+        + (random() - 0.5) * 0.16
       const birthS = Math.max(0.92, sOn[Math.max(0, nodeIdx - 1)] + 0.04 + frac * 0.16)
-      const lLen = spec.leafSize * (0.86 + 0.32 * Math.sin(Math.pow(frac, 0.72) * Math.PI * 0.92))
+      const lLen = spec.leafSize * (0.69 + 0.47 * Math.sin(Math.pow(frac, 0.80) * Math.PI))
+      const reach = MathUtils.clamp(spec.spread / spec.leafSize, 0.40, 1.4)
       addPlumpLeaf({
         contour: 'corn-ribbon',
         axisId: mainId,
         nodeIdx,
         azimuth: az,
-        radialOffset: stemR * 0.46,
+        radialOffset: 0,
+        sideRollRad: (k % 2 ? -1 : 1) * (0.23 + random() * 0.26),
         length: lLen,
-        width: lLen * 0.24,
+        width: lLen * (0.24 - frac * 0.045),
+        thickness: lLen * 0.016,
         sOn: birthS,
         sFull: Math.min(2.90, birthS + 0.66),
         sWiltStart: 4.04 + frac * 0.22,
@@ -2863,147 +2907,98 @@ export function buildCropPlant(
         brightnessMul: 0.95 + 0.05 * frac,
         tipWarmthMinV: 0.08 + 0.14 * frac,
         budElevRad: 1.32,
-        matElevRad: 0.48 + frac * 0.30,
-        ageDriftRad: (1 - frac) * 0.10,
-        wiltDropRad: 1.02,
-        matArch: 0.58,
-        matDroop: 1.15,
-        greenSegs: 10,
-        ochreSegs: 4,
+        matElevRad: 0.44 + frac * 0.68 + (1 - reach) * 0.42,
+        ageDriftRad: (1 - frac) * 0.15,
+        wiltDropRad: 0.98,
+        matArch: 0.62 - frac * 0.30,
+        matDroop: 1.26 - 0.64 * frac,
+        greenSegs: detail > 0.6 ? 14 : 9,
+        ochreSegs: 6,
       })
     }
 
-    const tasselPlumes = 5
-    const tasselLen = Math.max(0.20, culmH * 0.22)
-    for (let tb = 0; tb < tasselPlumes; tb++) {
-      const isCenter = tb === 0
-      const tAz = 0.22 + (tb - 1) * (Math.PI * 2 / (tasselPlumes - 1))
-      const dx = isCenter ? 0.04 : Math.cos(tAz)
-      const dz = isCenter ? 0.04 : Math.sin(tAz)
-      const spread = isCenter ? 0.04 : 0.58
-      const brLen = isCenter ? tasselLen * 1.06 : tasselLen * 0.82
-      const tAxis = addAxis({
-        kind: 'tassel',
-        parentAxis: mainId,
-        parentNode: N,
-        matLengths: [brLen * 0.52, brLen * 0.48],
-        sOn: [2.20 + tb * 0.04, 2.36 + tb * 0.04],
-        sFull: [2.78 + tb * 0.03, 2.94],
-        restDirs: [
-          [dx * spread, 0.88, dz * spread],
-          [dx * (spread + 0.26), isCenter ? 0.98 : 0.58, dz * (spread + 0.26)],
-        ],
-        nodeRadii: [stemR * 0.30, stemR * 0.24, stemR * 0.15],
-        bendDirX: dx,
-        bendDirZ: dz,
-        bowCompliance: 0.04,
-        wiltCompliance: 0.60,
-        wiltStartS: 4.10,
-        wiltEndS: 4.88,
-        radialSegs: 5,
-        ochreRings: 3,
-        greenRings: 4,
+    // A terminal panicle with a dominant central spike and alternating
+    // spindle-shaped spikelets. Each one follows a node on the parent spike.
+    const laterals = MathUtils.clamp(Math.round(spec.flowerCount * keepRatio), 1, 8)
+    const spikeLen = spec.height * 0.19
+    for (let tb = 0; tb <= laterals; tb++) {
+      const center = tb === 0
+      const az = heroAz + 1.26 + (tb - 1) * Math.PI * 2 / laterals
+      const dx = Math.cos(az), dz = Math.sin(az)
+      const len = spikeLen * (center ? 1 : 0.69 + random() * 0.17)
+      const spread = center ? 0.04 : 0.47 + random() * 0.24
+      const count = detail >= 0.6 ? 6 : 4
+      const start = 2.36 + tb * 0.018
+      const plume = addAxis({
+        kind: 'tassel', parentAxis: mainId, parentNode: N,
+        matLengths: Array(count).fill(len / count),
+        sOn: Array.from({ length: count }, (_, i) => start + i * 0.04),
+        sFull: Array.from({ length: count }, (_, i) => 2.78 + i * 0.036),
+        restDirs: Array.from({ length: count }, (_, i) => {
+          const pitch = spread * (0.65 + i / count)
+          return [dx * Math.sin(pitch), Math.cos(pitch), dz * Math.sin(pitch)]
+        }),
+        nodeRadii: Array.from({ length: count + 1 }, (_, i) => stemR * (0.19 - 0.12 * i / count)),
+        bendDirX: dx, bendDirZ: dz, bowCompliance: 0, wiltCompliance: 0.58,
+        radialSegs: 4, ochreRings: 4, greenRings: count + 1,
       })
-      for (const nd of [1, 2]) {
-        stars.push({
-          isCalyx: false,
-          isPointedStar: true,
-          axisId: tAxis,
-          nodeIdx: nd,
-          faceDir: [dx * 0.52, 0.85, dz * 0.52],
-          radius: nd === 1 ? 0.048 : 0.054,
-          petalCount: 6,
-          hasCenterButton: true,
-          buttonHeightMul: 0.85,
-          sOn: 2.32 + tb * 0.04 + (nd - 1) * 0.08,
-          sFull: 2.92,
-          sFoldStart: 4.15,
-          sFoldEnd: 4.88,
-          sWiltStart: 4.15,
-          sWiltEnd: 4.88,
-          budCupRad: 0.95,
-          openReflexRad: 0.32,
-          vertStart: allocateFloralStarTopology(acc, 6, false, true),
+      for (let nd = 1; nd <= count; nd++) {
+        const side = nd % 2 ? -0.38 : 0.38
+        const reach = len * (0.20 - 0.06 * nd / count)
+        const on = start + nd * 0.046
+        const dir: [number, number, number] = [dx * spread - dz * side, 0.85, dz * spread + dx * side]
+        addAxis({
+          kind: 'tassel', parentAxis: plume, parentNode: nd,
+          matLengths: [reach * 0.42, reach * 0.58], restDirs: [dir, dir],
+          sOn: [on, on + 0.02], sFull: [2.96, 3],
+          nodeRadii: [stemR * 0.105, stemR * (center ? 0.32 : 0.24), stemR * 0.025],
+          bendDirX: dx, bendDirZ: dz, bowCompliance: 0, wiltCompliance: 0.22,
+          radialSegs: 4, ochreRings: 3, greenRings: 4,
         })
       }
     }
 
-    const earCount = Math.min(3, Math.max(2, fruitTarget))
-    const earWindowOffsets = [-0.54, 0.64, -1.88]
+    const earNodes = [0.65, 0.45, 0.32]
+    const earAngles = [-0.87, 0.96, -2.25]
+    const earCount = Math.min(3, fruitTarget)
     for (let ei = 0; ei < earCount; ei++) {
-      const pNode = Math.min(N - 2, 3 + ei)
-      const eAz = heroAz + earWindowOffsets[ei % earWindowOffsets.length]
+      const pNode = 1 + Math.round((N - 2) * earNodes[ei])
+      const eAz = heroAz + earAngles[ei]
       const ox = Math.cos(eAz), oz = Math.sin(eAz)
+      const cobR = spec.fruitSize * (1 - ei * 0.12)
+      const shank = stemR + cobR * 0.61
       const shankId = addAxis({
-        kind: 'truss',
-        parentAxis: mainId,
-        parentNode: pNode,
-        matLengths: [0.048, 0.036],
-        sOn: [2.28 + ei * 0.14, 2.42 + ei * 0.14],
-        sFull: [2.86 + ei * 0.05, 2.95],
-        restDirs: [[ox * 0.60, 0.80, oz * 0.60], [ox * 0.66, 0.75, oz * 0.66]],
-        nodeRadii: [stemR * 0.52, stemR * 0.46, stemR * 0.40],
-        bendDirX: ox,
-        bendDirZ: oz,
-        bowCompliance: 0.10,
-        wiltCompliance: 0.34,
-        radialSegs: 5,
-        ochreRings: 3,
-        greenRings: 3,
-        hasTipCap: false,
+        kind: 'truss', parentAxis: mainId, parentNode: pNode,
+        matLengths: [shank * 0.65, shank * 0.55],
+        sOn: [2.30 + ei * 0.10, 2.44 + ei * 0.10],
+        sFull: [2.80 + ei * 0.05, 2.95],
+        restDirs: [[ox, 0.48, oz], [ox * 0.54, 0.84, oz * 0.54]],
+        nodeRadii: [stemR * 0.65, stemR * 0.58, stemR * 0.52],
+        bendDirX: ox, bendDirZ: oz, bowCompliance: 0.08, wiltCompliance: 0.30,
+        radialSegs: 6, ochreRings: 3, greenRings: 5, hasTipCap: false,
       })
-
-      const cobR = spec.fruitSize * (1.20 - ei * 0.06)
-      for (let h = 0; h < 3; h++) {
-        const hAz = eAz + (h - 1) * 1.10
-        addPlumpLeaf({
-          contour: 'corn-husk',
-          axisId: shankId,
-          nodeIdx: 2,
-          azimuth: hAz,
-          length: cobR * 2.15,
-          width: cobR * 1.06,
-          sOn: 2.42 + ei * 0.12,
-          sFull: 2.95,
-          sWiltStart: 4.04 + ei * 0.10,
-          sWiltEnd: 4.80 + ei * 0.10,
-          brightnessMul: 0.98,
-          tipWarmthMinV: 0.14,
-          budElevRad: 1.12,
-          matElevRad: 0.92,
-          ageDriftRad: 0,
-          wiltDropRad: 0.36,
-          matArch: 0.24,
-          matDroop: 0.18,
-          huskPeelRad: h === 1 ? 0.48 : 0.28,
-          greenSegs: 6,
-          ochreSegs: 3,
-        })
-      }
-
       const fIdx = fruits.length
       fruits.push({
-        species: 'corn',
-        axisId: shankId,
-        nodeIdx: 2,
-        radius: cobR,
-        sSet: 2.64 + ei * 0.12,
-        sSizeFull: 3.80 + ei * 0.10,
-        sRipeStart: 3.28 + ei * 0.12,
-        sRipeEnd: 3.92 + ei * 0.05,
-        maxRipeBoundary: 0.975,
-        unripeTileLu: 0.12,
-        sWiltStart: 4.18,
-        sWiltEnd: 4.90,
-        outDirX: ox,
-        outDirZ: oz,
-        vertStart: allocateFruitTopology(acc, 16, 4, 6, 3, 0.12),
-        lonSegs: 16,
-        witherSegs: 4,
-        ripeSegs: 6,
-        unripeSegs: 3,
+        species: 'corn', axisId: shankId, nodeIdx: 2, radius: cobR,
+        sSet: 2.54 + ei * 0.10, sSizeFull: 3.90 + ei * 0.04,
+        sRipeStart: 3.16 + ei * 0.08, sRipeEnd: 3.88 + ei * 0.05,
+        maxRipeBoundary: 0.978, unripeTileLu: 0.12,
+        sWiltStart: 4.18, sWiltEnd: 4.90, outDirX: ox, outDirZ: oz,
+        ...fruitSurface(0.12, 20, 16, 8, 7),
+        silkStart: detail >= 0.6 ? allocateCornSilk(acc) : undefined,
       })
       registerDownstreamFruit(shankId, fIdx)
+      for (let h = 0; h < 3; h++) {
+        addPlumpLeaf({
+          contour: 'corn-husk', axisId: shankId, nodeIdx: 2, earIndex: fIdx,
+          azimuth: eAz + Math.PI + h * (Math.PI * 2 / 3),
+          length: cobR * 3.08, width: cobR * 1.46,
+          sOn: 2.48 + ei * 0.10, sFull: 2.95,
+          sWiltStart: 4.04 + ei * 0.06, sWiltEnd: 4.80 + ei * 0.06,
+          huskPeelRad: h === 0 ? 0.18 : h === 1 ? 0.66 : 0.83,
+          greenSegs: 10, ochreSegs: 5,
+        })
+      }
     }
   }
 
@@ -3014,11 +3009,11 @@ export function buildCropPlant(
     const bp = bauplanForSpecies('carrot')
     const stemR = Math.min(0.012, Math.max(0.008, spec.stemRadius * 0.78))
     const hx = Math.cos(heroAz), hz = Math.sin(heroAz)
-    const tapRad = Math.max(0.068, Math.min(0.096, spec.fruitSize * 1.02))
+    const tapRad = spec.fruitSize
 
     // Node 0->1: locked hypocotyl (`0.038 m`, `< 1.5 mm` drift); Node 1->2: crown collar rising to apex of tall emerged carrot (`~0.142 m`)!
     const hypH = 0.038
-    const crownRise = Math.max(0.068, tapRad * 1.84 - hypH)
+    const crownRise = Math.max(0.012, tapRad * 2.34 - hypH)
     const mainId = addAxis({
       kind: 'main',
       parentAxis: -1,
@@ -3083,15 +3078,15 @@ export function buildCropPlant(
         hasTipCap: false,
       })
 
-      const frondL = Math.max(0.155, spec.leafSize * 0.96 * tier.bladeScale)
+      const frondL = Math.max(0.145, spec.leafSize * 0.94 * tier.bladeScale)
       addPlumpLeaf({
         contour: 'carrot-pinnate',
         axisId: petId,
         nodeIdx: 2,
         azimuth: az,
-        sideRollRad: ((k % 3) - 1) * 0.14,
+        sideRollRad: ((k % 2) ? 1 : -1) * 0.36,
         length: frondL,
-        width: frondL * 0.48,
+        width: frondL * 0.59,
         sOn: birthS + 0.06,
         sFull: Math.min(2.90, birthS + 0.58),
         sWiltStart: 4.05 + slot.tierFrac * 0.18,
@@ -3099,12 +3094,12 @@ export function buildCropPlant(
         brightnessMul: 0.95 + 0.05 * slot.tierFrac,
         tipWarmthMinV: 0.05 + 0.12 * slot.tierFrac,
         budElevRad: 1.28,
-        matElevRad: Math.min(0.58, tier.bladePitchRad + 0.20),
+        matElevRad: Math.min(1.08, tier.bladePitchRad + 0.42 + slot.tierIndex * 0.10),
         ageDriftRad: slot.tierIndex === 2 ? 0.0 : 0.05,
         wiltDropRad: 1.06,
         matArch: 0.58,
         matDroop: 1.04, // Graceful palm-fountain outward arch (`ShuCai003`!)
-        greenSegs: 12,
+        greenSegs: detail > 0.6 ? 24 : 15,
         ochreSegs: 4,
       })
     }
@@ -3171,11 +3166,7 @@ export function buildCropPlant(
       sWiltEnd: 4.90,
       outDirX: hx,
       outDirZ: hz,
-      vertStart: allocateFruitTopology(acc, 18, 4, 8, 3, 0.52),
-      lonSegs: 18,
-      witherSegs: 4,
-      ripeSegs: 8,
-      unripeSegs: 3,
+      ...fruitSurface(0.52, 22),
     })
     registerDownstreamFruit(mainId, fIdx)
   }
@@ -3186,7 +3177,7 @@ export function buildCropPlant(
   else if (spec.species === 'cabbage') {
     const stemR = Math.min(0.015, Math.max(0.010, spec.stemRadius * 0.85))
     const hx = Math.cos(heroAz), hz = Math.sin(heroAz)
-    const headRad = Math.max(0.088, Math.min(0.125, spec.fruitSize * 0.98))
+    const headRad = spec.fruitSize
 
     // Low grounded stalk (`node 1` at `0.020 m` so zero bare peg leg is exposed underneath the cabbage saucer!)
     const mainId = addAxis({
@@ -3248,7 +3239,7 @@ export function buildCropPlant(
         azimuth: az,
         sideRollRad: ((k % 2) === 0 ? 1 : -1) * 0.08,
         length: outLen,
-        width: outLen * 0.92,
+        width: outLen * 0.84,
         thickness: Math.max(0.0055, outLen * 0.032),
         sOn: birthS + 0.06,
         sFull: birthS + 0.62,
@@ -3269,18 +3260,24 @@ export function buildCropPlant(
 
     // 2. Inner Interleaved Cupping Collar Leaves positioned OUTSIDE `headRad` so they cradle (never poke through!) the jade heart!
     for (let k = 0; k < innerCount; k++) {
-      const az = heroAz + k * ((Math.PI * 2) / innerCount) + 0.06
+      const az = heroAz + Math.PI * 0.5 + k * ((Math.PI * 2) / innerCount)
       const birthS = 1.52 + k * 0.12
-      const inLen = Math.max(0.130, headRad * 1.42)
+      const inLen = headRad * (1.67 - k * 0.10)
+      const pet = buildParaboloidPetioleSegments(az, headRad * 1.04, 5, 21)
+      const collar = addAxis({
+        kind: 'branch', parentAxis: mainId, parentNode: 1,
+        matLengths: pet.matLengths, restDirs: pet.restDirs,
+        sOn: [birthS - 0.18, birthS - 0.10], sFull: [birthS + 0.14, birthS + 0.29],
+        nodeRadii: [stemR * 0.72, stemR * 0.58, stemR * 0.42],
+        bendDirX: Math.cos(az), bendDirZ: Math.sin(az),
+        bowCompliance: 0, wiltCompliance: 0.44, hasTipCap: false,
+      })
       addPlumpLeaf({
         contour: 'cabbage-cup',
-        axisId: mainId,
-        nodeIdx: 1,
-        azimuth: az,
-        radialOffset: headRad * 0.98, // Strictly outside the `0.95 * headRad` heart surface -> zero poke-through!
+        axisId: collar, nodeIdx: 2, azimuth: az,
         sideRollRad: ((k % 2) === 0 ? 1 : -1) * 0.10,
         length: inLen,
-        width: inLen * 0.88,
+        width: inLen * 0.86,
         thickness: Math.max(0.0052, inLen * 0.032),
         sOn: birthS,
         sFull: Math.min(2.84, birthS + 0.64),
@@ -3289,12 +3286,12 @@ export function buildCropPlant(
         brightnessMul: 1.00,
         tipWarmthMinV: 0.16,
         budElevRad: 1.18,
-        matElevRad: 0.64,
+        matElevRad: 1.24,
         ageDriftRad: 0.06,
         wiltDropRad: 0.72,
-        matArch: 0.28,
-        matDroop: 0.14,
-        greenSegs: 9,
+        matArch: 0.38,
+        matDroop: -1.47,
+        greenSegs: 14,
         ochreSegs: 3,
       })
     }
@@ -3308,7 +3305,7 @@ export function buildCropPlant(
         kind: 'pedicel',
         parentAxis: mainId,
         parentNode: 3,
-        matLengths: [headRad * 0.72, headRad * 0.54],
+        matLengths: [headRad * 1.06, headRad * 0.96],
         sOn: [2.14 + f * 0.08, 2.26 + f * 0.08],
         sFull: [2.74 + f * 0.06, 2.88 + f * 0.06],
         restDirs: [[fdx * 0.38, 0.92, fdz * 0.38], [fdx * 0.48, 0.88, fdz * 0.48]],
@@ -3361,257 +3358,192 @@ export function buildCropPlant(
       sWiltEnd: 4.90,
       outDirX: hx,
       outDirZ: hz,
-      vertStart: allocateFruitTopology(acc, 18, 4, 7, 3, 0.22),
-      lonSegs: 18,
-      witherSegs: 4,
-      ripeSegs: 7,
-      unripeSegs: 3,
+      ...fruitSurface(0.22, 22),
     })
     registerDownstreamFruit(mainId, fIdx)
   }
 
   // =========================================================================
-  // SPECIES 8: PUMPKIN — `桃花岛 ShuCai006` Snug C-Loop Gourd Vine + Compact Curved Petioles & 8-Ribbed Harvest Pumpkin!
+  // SPECIES 8: PUMPKIN — two ground runners, palmate canopy, flowers and fruit.
   // =========================================================================
   else if (spec.species === 'pumpkin') {
-    const stemR = Math.min(0.0135, Math.max(0.009, spec.stemRadius * 0.85))
+    const bp = bauplanForSpecies('pumpkin')
+    const stemR = MathUtils.clamp(spec.stemRadius * 0.84, 0.006, 0.022)
     const hx = Math.cos(heroAz), hz = Math.sin(heroAz)
-    const px = -hz, pz = hx // Right-flank unit vector
-    const gourdRad = Math.max(0.096, Math.min(0.145, spec.fruitSize * 0.98))
+    const px = -hz, pz = hx
+    const span = Math.max(spec.spread * 0.53, spec.fruitSize * 1.32)
 
-    // Snug C-vine hugging the rear & left/right shoulders of the central pumpkin (`ShuCai006` compact silhouette!)
-    const rootX = -hx * (gourdRad * 0.78) - px * (gourdRad * 0.42)
-    const rootZ = -hz * (gourdRad * 0.78) - pz * (gourdRad * 0.42)
-    const runnerScale = Math.max(0.085, spec.spread * 0.26)
-
+    // Both arms start at the sprout, directly above the seed. The later
+    // fruiting nodes lie on opposite sides of this shallow C in plan view.
     const mainId = addAxis({
-      kind: 'main',
-      parentAxis: -1,
-      parentNode: 0,
-      rootOrigin: [rootX, rootY, rootZ],
-      matLengths: [0.046, runnerScale * 0.78, runnerScale * 0.95, runnerScale * 0.95, runnerScale * 0.76],
-      sOn: [0.04, 0.94, 1.22, 1.52, 1.84],
-      sFull: [0.80, 1.54, 1.88, 2.22, 2.62],
+      kind: 'main', parentAxis: -1, parentNode: 0,
+      matLengths: [0.05, span * 0.40, span * 0.54, span * 0.45, span * 0.40],
+      sOn: [0.04, 1.04, 1.42, 1.68, 2.08], sFull: [0.82, 1.54, 1.93, 2.26, 2.66],
       restDirs: [
         [0, 1, 0],
-        [-hx * 0.36 - px * 0.82, -0.20, -hz * 0.36 - pz * 0.82],
-        [-hx * 0.44 + px * 0.88, -0.03, -hz * 0.44 + pz * 0.88],
-        [hx * 0.16 + px * 0.96, 0.03, hz * 0.16 + pz * 0.96],
-        [hx * 0.62 + px * 0.68, 0.05, hz * 0.62 + pz * 0.68],
+        [px - hx * 0.58, -0.03 / (span * 0.40), pz - hz * 0.58],
+        [px - hx * 0.24, 0, pz - hz * 0.24],
+        [px + hx * 0.41, 0.04, pz + hz * 0.41],
+        [px * 0.52 + hx, -0.06, pz * 0.52 + hz],
       ],
-      nodeRadii: [stemR * 1.26, stemR * 1.12, stemR * 0.98, stemR * 0.86, stemR * 0.74, stemR * 0.58],
-      bendDirX: hx,
-      bendDirZ: hz,
-      bowCompliance: 0.02,
-      wiltCompliance: 0.34,
-      wiltAnchorNode: 1,
-      radialSegs: 6,
-      ochreRings: 5,
-      greenRings: 7,
+      nodeRadii: [1.1, 1.04, 1, 0.94, 0.78, 0.48].map(f => stemR * f),
+      bendDirX: hx, bendDirZ: hz, bowCompliance: 0, wiltCompliance: 0.08, wiltAnchorNode: 1,
+      radialSegs: mainSegs, ochreRings: 10, greenRings: 18,
     })
+    const sideId = addAxis({
+      kind: 'branch', parentAxis: mainId, parentNode: 1,
+      matLengths: [span * 0.62, span * 0.49, span * 0.38],
+      sOn: [1.14, 1.56, 1.90], sFull: [1.72, 2.05, 2.40],
+      restDirs: [
+        [-px - 0.28 * hx, -0.03 / (span * 0.62), -pz - 0.28 * hz],
+        [-px + 0.50 * hx, 0, -pz + 0.50 * hz],
+        [-px * 0.28 + hx, 0.09, -pz * 0.28 + hz],
+      ],
+      nodeRadii: [stemR, stemR * 0.84, stemR * 0.66, stemR * 0.42],
+      bendDirX: hx, bendDirZ: hz, bowCompliance: 0, wiltCompliance: 0.06,
+      radialSegs: subSegs, ochreRings: 6, greenRings: 10,
+    })
+    addTenderCotyledons(1, Math.max(0.075, spec.leafSize * 0.34))
 
-    addTenderCotyledons(1, Math.max(0.080, spec.leafSize * 0.38))
-
-    // 4-5 Compact Curved Petioles (`7..11 cm`) + Deeply 5-Lobed Palmate Gourd Leaves hugging the pumpkin flanks (never overhanging top!)
-    const leafBudget = resolveStylizedLeafBudget('pumpkin', spec.leafCount, keepRatio)
-    const flankAngles = [
-      heroAz + Math.PI + 0.92, // Left shoulder
-      heroAz + Math.PI + 0.28, // Rear-left crown
-      heroAz + Math.PI - 0.34, // Rear-right crown
-      heroAz - 1.28,           // Right shoulder (clears top of pumpkin!)
-      heroAz + Math.PI + 1.32, // Outer-left skirt
-      heroAz - 1.58,           // Outer-right skirt
-    ]
-
-    for (let k = 0; k < leafBudget; k++) {
-      const frac = k / Math.max(1, leafBudget - 1)
-      const pNode = Math.min(5, 2 + (k % 4))
-      const az = flankAngles[k % flankAngles.length]
-      const dx = Math.cos(az), dz = Math.sin(az)
-      const isBackdrop = k === 1 || k === 2
-      // Compact curved organic petioles (`7..10 cm`) instead of long vertical lollipop wires!
-      const petSegs = buildParaboloidPetioleSegments(
-        az,
-        spec.spread * (isBackdrop ? 0.16 : 0.21),
-        isBackdrop ? 64 : 48,
-        isBackdrop ? 28 : 10,
-      )
-      const birthS = Math.min(2.18, 1.02 + frac * 0.96)
-
+    const mosaic = planRosetteLeafMosaic({
+      count: resolveStylizedLeafBudget('pumpkin', spec.leafCount, keepRatio),
+      heroCenterAz: heroAz, heroHalfWindowRad: bp.heroWindowHalfAngleRad, jitterSeed: seed * 0.023,
+    })
+    for (const [k, slot] of mosaic.entries()) {
+      const tier = bp.tiers[slot.tierIndex]
+      const flank = Math.sin(slot.azimuth - heroAz)
+      const outer = slot.tierIndex === 0 && Math.abs(flank) > 0.83
+      const center = Math.abs(flank) < 0.46
+      const parentAxis = flank < 0 && !center ? sideId : mainId
+      const parentNode = center ? 1 : flank < 0 ? (outer ? 2 : 1) : (outer ? 4 : 2)
+      const az = slot.azimuth + (outer ? (flank > 0 ? 0.23 : 0.54) : 0)
+      const reach = Math.min(spec.height * 0.36, spec.spread * 0.23) * (1 + 0.18 * slot.tierIndex)
+      const rise = spec.height * (0.30 + 0.16 * slot.tierIndex) * (flank > 0 ? 0.94 : 1)
+      const beta1 = tier.beta1Deg + 14
+      const beta0 = Math.atan(2 * rise / reach - Math.tan(beta1 * Math.PI / 180)) * 180 / Math.PI
+      const pet = buildParaboloidPetioleSegments(az, reach, beta0, beta1)
+      const birth = Math.max(axes[parentAxis].sOn[parentNode - 1] + 0.04, tier.sOnBase - (center ? 0.22 : 0.09) + 0.015 * k)
       const petId = addAxis({
-        kind: 'branch',
-        parentAxis: mainId,
-        parentNode: pNode,
-        matLengths: petSegs.matLengths,
-        sOn: [birthS, birthS + 0.08],
-        sFull: [Math.min(2.74, birthS + 0.46), Math.min(2.84, birthS + 0.56)],
-        restDirs: petSegs.restDirs,
-        nodeRadii: [stemR * 0.74, stemR * 0.58, stemR * 0.44],
-        bendDirX: dx,
-        bendDirZ: dz,
-        bowCompliance: 0.05,
-        wiltCompliance: 1.24,
-        radialSegs: 5,
-        ochreRings: 3,
-        greenRings: 4,
-        hasTipCap: false,
+        kind: 'branch', parentAxis, parentNode, matLengths: pet.matLengths, restDirs: pet.restDirs,
+        sOn: [birth, birth + 0.08], sFull: [birth + 0.51, birth + 0.61],
+        nodeRadii: [stemR * 0.78, stemR * 0.62, stemR * 0.50],
+        bendDirX: Math.cos(az), bendDirZ: Math.sin(az),
+        bowCompliance: 0, wiltCompliance: 0.85, radialSegs: subSegs,
+        ochreRings: 4, greenRings: 6, hasTipCap: false,
       })
-
-      const palmLen = Math.max(0.165, spec.leafSize * (isBackdrop ? 1.00 : 0.92))
+      const len = spec.leafSize * tier.bladeScale * (0.96 + random() * 0.10)
       addPlumpLeaf({
-        contour: 'pumpkin-palmate',
-        axisId: petId,
-        nodeIdx: 2,
-        azimuth: az,
-        sideRollRad: ((k % 2) === 0 ? 1 : -1) * 0.14,
-        length: palmLen,
-        width: palmLen * 0.96,
-        thickness: Math.max(0.0052, palmLen * 0.028),
-        sOn: birthS + 0.06,
-        sFull: Math.min(2.88, birthS + 0.58),
-        sWiltStart: 4.05 + frac * 0.16,
-        sWiltEnd: 4.84 + frac * 0.12,
-        brightnessMul: 0.94 + 0.06 * frac,
-        tipWarmthMinV: 0.05 + 0.10 * frac,
-        budElevRad: 1.16,
-        matElevRad: isBackdrop ? 0.44 : 0.18,
-        ageDriftRad: isBackdrop ? 0.0 : 0.06,
-        wiltDropRad: 1.04,
-        matArch: 0.38,
-        matDroop: 0.46,
-        greenSegs: 11,
-        ochreSegs: 3,
+        contour: 'pumpkin-palmate', axisId: petId, nodeIdx: 2, azimuth: az,
+        sideRollRad: flank * 0.31, length: len, width: len * 1.23, thickness: len * 0.027,
+        sOn: birth + 0.07, sFull: birth + 0.72,
+        sWiltStart: 4.05 + slot.tierFrac * 0.16, sWiltEnd: 4.84 + slot.tierFrac * 0.12,
+        budElevRad: 1.26, matElevRad: tier.bladePitchRad + 0.27,
+        ageDriftRad: 0.06, wiltDropRad: 0.98, matArch: 0.36, matDroop: 0.62,
+        greenSegs: detail >= 0.6 ? 17 : 11, ochreSegs: 6,
       })
     }
 
-    // Stage-3 Golden 5-Pointed Trumpet Gourd Blossoms along the C-vine!
-    const flwTotal = Math.min(3, Math.max(2, flowerTarget))
-    for (let fb = 0; fb < flwTotal; fb++) {
-      const fAz = heroAz + (fb === 0 ? -0.75 : fb === 1 ? 0.85 : 2.50)
-      const fdx = Math.cos(fAz), fdz = Math.sin(fAz)
-      const pedId = addAxis({
-        kind: 'pedicel',
-        parentAxis: mainId,
-        parentNode: Math.min(5, 2 + fb),
-        matLengths: [0.068, 0.048],
-        sOn: [2.08 + fb * 0.10, 2.20 + fb * 0.10],
-        sFull: [2.68 + fb * 0.08, 2.84 + fb * 0.06],
-        restDirs: [[fdx * 0.36, 0.93, fdz * 0.36], [fdx * 0.50, 0.86, fdz * 0.50]],
-        nodeRadii: [stemR * 0.42, stemR * 0.34, stemR * 0.26],
-        bendDirX: fdx,
-        bendDirZ: fdz,
-        bowCompliance: 0.04,
-        wiltCompliance: 0.82,
-        radialSegs: 4,
-        ochreRings: 3,
-        greenRings: 3,
-        hasTipCap: false,
+    // Tapered tendrils wind out from the last leaf axils.
+    for (const sign of [-1, 1]) {
+      const count = detail >= 0.6 ? 18 : 12
+      const axis = sign > 0 ? mainId : sideId
+      const rad = Math.min(0.042, span * 0.16)
+      const dirs: [number, number, number][] = []
+      const lengths: number[] = []
+      for (let i = 0; i < count; i++) {
+        const t = i / count
+        const a = t * Math.PI * 2.46 - 0.28
+        dirs.push([sign * px * Math.cos(a) + hx * 0.30, Math.sin(a) + 0.34, sign * pz * Math.cos(a) + hz * 0.30])
+        lengths.push(rad * (1 - t * 0.72) * 7.8 / count)
+      }
+      addAxis({
+        kind: 'branch', parentAxis: axis, parentNode: axes[axis].internodes,
+        matLengths: lengths, restDirs: dirs,
+        sOn: lengths.map((_, i) => 2.18 + i / count * 0.50),
+        sFull: lengths.map((_, i) => 2.51 + i / count * 0.50),
+        nodeRadii: Array.from({ length: count + 1 }, (_, i) => stemR * (0.31 - 0.23 * i / count)),
+        bendDirX: hx, bendDirZ: hz, bowCompliance: 0, wiltCompliance: 0.82,
+        radialSegs: 4, ochreRings: count, greenRings: count + 3,
       })
+    }
+
+    const gourdCount = Math.min(2, fruitTarget)
+    const flowerCount = Math.max(gourdCount, Math.min(5, spec.flowerCount))
+    const addBlossom = (axisId: number, nodeIdx: number, i: number, az: number) => {
+      const persistent = i >= gourdCount && spec.indeterminate
       stars.push({
-        isCalyx: false,
-        isPointedStar: true,
-        axisId: pedId,
-        nodeIdx: 2,
-        faceDir: [fdx * 0.52, 0.85, fdz * 0.52],
-        radius: 0.068,
-        petalCount: 5,
-        hasCenterButton: true,
-        buttonHeightMul: 1.15,
-        sOn: 2.22 + fb * 0.08,
-        sFull: 2.90,
-        sFoldStart: fb === flwTotal - 1 && spec.indeterminate ? 4.08 : 3.12 + fb * 0.12,
-        sFoldEnd: fb === flwTotal - 1 && spec.indeterminate ? 4.56 : 3.54 + fb * 0.12,
-        sWiltStart: 4.12,
-        sWiltEnd: 4.86,
-        budCupRad: 1.30,
-        openReflexRad: 0.26,
-        vertStart: allocateFloralStarTopology(acc, 5, false, true, true),
+        isCalyx: false, isPointedStar: false, axisId, nodeIdx,
+        faceDir: [Math.cos(az) * 0.74, 0.68, Math.sin(az) * 0.74],
+        radius: Math.min(0.082, spec.leafSize * 0.31) * (i % 2 ? 0.82 : 1),
+        petalCount: 5, hasCenterButton: true, buttonHeightMul: 1.25,
+        sOn: 2.32 + i * 0.06, sFull: 2.94,
+        sFoldStart: persistent ? 4.06 : 3 + i * 0.08, sFoldEnd: persistent ? 4.64 : 3.38 + i * 0.08,
+        sWiltStart: 4.12, sWiltEnd: 4.86, budCupRad: 1.30, openReflexRad: 0.56,
+        vertStart: allocateFloralStarTopology(acc, 5, false, true, false),
       })
     }
-
-    // Hero Front-Center 8-Ribbed Harvest Pumpkin (`ShuCai006`) + Curved Woody Peduncle Handle!
-    const gourdCount = Math.min(2, Math.max(1, fruitTarget))
     for (let gi = 0; gi < gourdCount; gi++) {
-      const isHero = gi === 0
-      const gR = isHero ? gourdRad : gourdRad * 0.62
-      const targetX = isHero ? hx * 0.02 : (hx * 0.06 + px * (gourdRad * 1.48))
-      const targetZ = isHero ? hz * 0.02 : (hz * 0.06 + pz * (gourdRad * 1.48))
-      const crownTopY = gR * 1.66
-      const anchorX = isHero ? rootX * 0.65 : (px * runnerScale * 0.9)
-      const anchorZ = isHero ? rootZ * 0.65 : (pz * runnerScale * 0.9)
-      const vx = targetX - anchorX
-      const vz = targetZ - anchorZ
-      const horizD = Math.max(0.05, Math.hypot(vx, vz))
-      const ux = vx / horizD, uz = vz / horizD
-
-      const peduncleId = addAxis({
-        kind: 'truss',
-        parentAxis: mainId,
-        parentNode: isHero ? 2 : 4,
-        matLengths: [horizD * 0.65 + crownTopY * 0.55, horizD * 0.45 + crownTopY * 0.42, gR * 0.34],
-        sOn: [2.12 + gi * 0.16, 2.22 + gi * 0.16, 2.32 + gi * 0.16],
-        sFull: [2.74 + gi * 0.12, 2.86 + gi * 0.10, 2.94],
-        restDirs: [
-          [ux * 0.62, 0.78, uz * 0.62],
-          [ux * 0.86, 0.51, uz * 0.86],
-          [ux * 0.18, -0.98, uz * 0.18],
-        ],
-        nodeRadii: [stemR * 0.78, stemR * 0.68, stemR * 0.60, stemR * 0.76],
-        bendDirX: ux,
-        bendDirZ: uz,
-        bowCompliance: 0.02,
-        wiltCompliance: 0.16,
-        radialSegs: 5,
-        ochreRings: 3,
-        greenRings: 4,
-        hasTipCap: false,
-      })
-
+      const radius = spec.fruitSize * (gi === 0 ? 1 : 0.64)
+      const az = heroAz + (gi === 0 ? -0.24 : 0.20)
+      const dx = Math.cos(az), dz = Math.sin(az)
+      const girth = Math.min(radius * 0.13, stemR * 1.30)
+      const birth = 2.14 + gi * 0.10
+      // Split at the picking joint. The curved, flared neck comes away with
+      // the pumpkin, while the proximal arch stays on the runner.
+      let parentAxis = mainId, parentNode = gi === 0 ? 1 : 4
+      for (const neck of [false, true]) {
+        const path = neck ? GOURD_NECK : GOURD_ARCH
+        const start = birth + (neck ? 0.18 : 0)
+        const id = addAxis({
+          kind: 'truss', parentAxis, parentNode, bendDirX: dx, bendDirZ: dz,
+          matLengths: path.map(([x, y]) => radius * Math.hypot(x, y)),
+          restDirs: path.map(([x, y]) => [dx * x, y, dz * x]),
+          sOn: path.map((_, i) => start + i * 0.04), sFull: path.map((_, i) => start + 0.34 + i * 0.04),
+          nodeRadii: (neck ? [0.78, 0.83, 0.92, 1.48] : [0.65, 0.66, 0.68, 0.70, 0.78]).map(f => f * girth),
+          bowCompliance: 0, wiltCompliance: 0, radialSegs: mainSegs,
+          ochreRings: 5, greenRings: 9, hasTipCap: !neck,
+        })
+        axes[id].gourdIndex = gi
+        axes[id].gourdNeck = neck
+        parentAxis = id
+        parentNode = path.length
+      }
+      addBlossom(parentAxis, parentNode, gi, az)
       stars.push({
-        isCalyx: true,
-        isPointedStar: true,
-        axisId: peduncleId,
-        nodeIdx: 3,
-        faceDir: [0, 1, 0],
-        radius: Math.max(0.036, gR * 0.46),
-        petalCount: 5,
-        hasCenterButton: false,
-        buttonHeightMul: 0.7,
-        sOn: 2.34 + gi * 0.14,
-        sFull: 2.92,
-        sFoldStart: 99,
-        sFoldEnd: 100,
-        sWiltStart: 4.16,
-        sWiltEnd: 4.88,
-        budCupRad: 0.75,
-        openReflexRad: -0.18,
-        vertStart: allocateFloralStarTopology(acc, 5, true, false, true),
+        isCalyx: true, isPointedStar: true, axisId: parentAxis, nodeIdx: parentNode,
+        faceDir: [0, 1, 0], radius: radius * 0.24, petalCount: 5,
+        hasCenterButton: false, buttonHeightMul: 0.7,
+        sOn: 2.64 + gi * 0.12, sFull: 3.46, sFoldStart: 99, sFoldEnd: 100,
+        sWiltStart: 4.16, sWiltEnd: 4.88, budCupRad: 0.75, openReflexRad: 0.26,
+        vertStart: allocateFloralStarTopology(acc, 5, true, false),
       })
-
-      const isRipeningCompanion = !isHero && spec.indeterminate
-      const fIdx = fruits.length
+      const companion = gi > 0 && spec.indeterminate
+      const lu = -1 // Use the whole striped green rind tile.
+      const lon = detail >= 0.6 ? 48 : 32
       fruits.push({
-        species: 'pumpkin',
-        axisId: peduncleId,
-        nodeIdx: 3,
-        radius: gR,
-        sSet: 2.96 + gi * 0.22,
-        sSizeFull: 3.74 + gi * 0.18,
-        sRipeStart: 3.34 + gi * 0.20,
-        sRipeEnd: 3.92 + gi * 0.06,
-        maxRipeBoundary: isRipeningCompanion ? 0.35 : 0.978,
-        unripeTileLu: isRipeningCompanion ? 0.68 : 0.20,
-        sWiltStart: 4.16 + gi * 0.10,
-        sWiltEnd: 4.90,
-        outDirX: hx,
-        outDirZ: hz,
-        vertStart: allocateFruitTopology(acc, 24, 4, 7, 3, isRipeningCompanion ? 0.68 : 0.20),
-        lonSegs: 24,
-        witherSegs: 4,
-        ripeSegs: 7,
-        unripeSegs: 3,
+        species: 'pumpkin', axisId: parentAxis, nodeIdx: parentNode, radius,
+        sSet: 2.68 + gi * 0.12, sSizeFull: 3.91 + gi * 0.09,
+        sRipeStart: 3.22 + gi * 0.18, sRipeEnd: 3.92 + gi * 0.07,
+        maxRipeBoundary: companion ? 0.060 : 0.978, unripeTileLu: lu,
+        sWiltStart: 4.16 + gi * 0.10, sWiltEnd: 4.90, outDirX: dx, outDirZ: dz,
+        vertStart: allocateFruitTopology(acc, lon, 8, 14, 10, lu),
+        lonSegs: lon, witherSegs: 8, ripeSegs: 14, unripeSegs: 10,
       })
-      registerDownstreamFruit(peduncleId, fIdx)
+      registerDownstreamFruit(parentAxis, gi)
+    }
+    for (let i = gourdCount; i < flowerCount; i++) {
+      const flank = (i - gourdCount) % 2 === 0 ? -1 : 1
+      const az = heroAz + flank * (0.64 + i * 0.07)
+      const pet = buildParaboloidPetioleSegments(az, span * 0.27, 76, 54)
+      const pedId = addAxis({
+        kind: 'pedicel', parentAxis: flank < 0 ? sideId : mainId,
+        parentNode: flank < 0 ? (i === gourdCount ? 2 : 1) : (i === gourdCount + 1 ? 5 : 3),
+        matLengths: pet.matLengths, restDirs: pet.restDirs, sOn: [2.10, 2.24], sFull: [2.60, 2.80],
+        nodeRadii: [stemR * 0.50, stemR * 0.40, stemR * 0.34],
+        bendDirX: Math.cos(az), bendDirZ: Math.sin(az), bowCompliance: 0, wiltCompliance: 0.84,
+        radialSegs: 5, ochreRings: 4, greenRings: 5, hasTipCap: false,
+      })
+      addBlossom(pedId, 2, i, az)
     }
   }
 
@@ -3727,7 +3659,7 @@ export function buildCropPlant(
     }
 
     // Open-Window Glossy Curved Royal-Purple Eggplants + Clasping Green Calyxes & Royal-Violet 5-Star Blossoms (`ShuCai004`)!
-    const eggCount = Math.min(4, Math.max(2, fruitTarget))
+    const eggCount = Math.min(4, fruitTarget)
     const totalFloral = Math.max(eggCount, Math.min(5, flowerTarget))
     const fruitWindowOffsets = [-0.58, 0.68, -1.42, 1.50, 2.52]
     for (let k = 0; k < totalFloral; k++) {
@@ -3825,11 +3757,7 @@ export function buildCropPlant(
           sWiltEnd: 4.88 + frac * 0.10,
           outDirX: ox,
           outDirZ: oz,
-          vertStart: allocateFruitTopology(acc, 16, 4, 6, 3, isYoungLavender ? 0.82 : 0.20),
-          lonSegs: 16,
-          witherSegs: 4,
-          ripeSegs: 6,
-          unripeSegs: 3,
+          ...fruitSurface(isYoungLavender ? 0.82 : 0.20, 20),
         })
         registerDownstreamFruit(pedId, fIdx)
       }
@@ -3854,7 +3782,10 @@ export function buildCropPlant(
     axisNodeRad: new Float32Array(nAxes * maxNodesPerAxis),
     axisTotLen: new Float32Array(nAxes),
     axisBoundary: new Float32Array(nAxes),
-    fruitMass: new Float32Array(Math.max(1, fruits.length)),
+    fruitMass: new Float32Array(fruits.length),
+    fruitWidth: new Float32Array(fruits.length),
+    fruitHeight: new Float32Array(fruits.length),
+    earTilt: new Float32Array(fruits.length),
     rachisPos: new Float32Array(RACHIS_STATIONS * 3),
     rachisTan: new Float32Array(RACHIS_STATIONS * 3),
     rachisSide: new Float32Array(RACHIS_STATIONS * 3),
@@ -3869,7 +3800,7 @@ export function buildCropPlant(
   const rigData: CropRigData = {
     spec,
     rootY,
-    groundFloorY: spec.soilMound ? 0.004 : 0.001,
+    groundFloorY: spec.species === 'pumpkin' ? 0 : spec.soilMound ? 0.004 : 0.001,
     heroCameraAzimuth: heroAz,
     stakes,
     axes,
@@ -3896,8 +3827,14 @@ export function buildCropPlant(
   for (let fi = 0; fi < fruits.length; fi++) {
     const fr = fruits[fi]
     fruitIndexBySocket.set(`${fr.axisId}:${fr.nodeIdx}`, fi)
+    const axis = axes[fr.axisId]
+    if (axis.gourdNeck) {
+      const count = (axis.ochreRings + axis.greenRings) * (axis.radialSegs + 1)
+      vertOwner.fill(fi, axis.vertStart, axis.vertStart + count)
+    }
     const fCount = ((fr.witherSegs + 1) + (fr.ripeSegs + 1) + (fr.unripeSegs + 1)) * (fr.lonSegs + 1)
-    for (let v = fr.vertStart; v < fr.vertStart + fCount; v++) vertOwner[v] = fi
+    vertOwner.fill(fi, fr.vertStart, fr.vertStart + fCount)
+    if (fr.silkStart !== undefined) vertOwner.fill(fi, fr.silkStart, fr.silkStart + SILK_VERTS)
   }
   for (let si = 0; si < stars.length; si++) {
     const st = stars[si]
@@ -4014,7 +3951,8 @@ export function buildCropPlant(
   for (let fi = 0; fi < fruits.length; fi++) {
     const fr = fruits[fi]
     const id = `Fruit_${String(fi + 1).padStart(2, '0')}`
-    const pBase3 = fr.axisId * maxN * 3 + fr.nodeIdx * 3
+    const neck = axes[fr.axisId].gourdNeck
+    const pBase3 = (fr.axisId * maxN + (neck ? 0 : fr.nodeIdx)) * 3
     const pivot: [number, number, number] = [
       Number(scratch.axisNodePos[pBase3].toFixed(5)),
       Number(scratch.axisNodePos[pBase3 + 1].toFixed(5)),
@@ -4040,7 +3978,7 @@ export function buildCropPlant(
 
   const soilTris = soilGeometry?.index ? soilGeometry.index.count / 3 : 0
   const cropTris = acc.idx.length / 3
-  const trueLeavesCount = leaves.filter(l => l.contour !== 'cotyledon' && l.contour !== 'corn-husk').length
+  const trueLeavesCount = leaves.filter(l => l.sAbsciseStart > 5 && l.contour !== 'corn-husk').length
   const blossomCount = stars.filter(st => !st.isCalyx).length
 
   return {
@@ -4061,9 +3999,11 @@ export function buildCropPlant(
 // 60fps Zero-Allocation Botanical + MG Evaluator `P(s), N(s)` for s in [0, 5]
 // ---------------------------------------------------------------------------
 
-function sampleAxisAtMaterialU(
+// Sample the live arc once. Re-scaling an already growing internode by its rest
+// fraction leaves the mesh behind its leaf and fruit sockets during animation.
+function sampleAxisAtLiveU(
   ax: CropPhytomerAxis,
-  uMat: number,
+  uLive: number,
   sc: CropRigScratch,
   outOut: Float32Array,
 ): void {
@@ -4071,20 +4011,13 @@ function sampleAxisAtMaterialU(
   const maxN = sc.maxNodesPerAxis
   const base3 = ax.id * maxN * 3
   const base1 = ax.id * maxN
-  const targetMatArc = clamp01(uMat) * ax.totalMatLen
-
-  let accMat = 0
-  let segJ = N - 1
-  let segT = 1
-  for (let j = 0; j < N; j++) {
-    const L = ax.matLengths[j]
-    if (targetMatArc <= accMat + L || j === N - 1) {
-      segJ = j
-      segT = L > 1e-6 ? clamp01((targetMatArc - accMat) / L) : 0
-      break
-    }
-    accMat += L
-  }
+  const arc = sc.axisNodeArc
+  const distance = clamp01(uLive) * sc.axisTotLen[ax.id]
+  let segJ = 0
+  while (segJ < N - 1 && arc[base1 + segJ + 1] < distance) segJ++
+  const start = arc[base1 + segJ]
+  const length = arc[base1 + segJ + 1] - start
+  const segT = length > 1e-8 ? clamp01((distance - start) / length) : 0
 
   const i0 = base3 + segJ * 3
   const i1 = base3 + (segJ + 1) * 3
@@ -4147,7 +4080,7 @@ function evalStylizedLeafProfile(contour: CropLeafContour, u: number): number {
     if (c < 0.08) return 0.16 + 0.18 * (c / 0.08)
     const t = (c - 0.08) / 0.92
     const plumeEnv = Math.pow(Math.sin(Math.PI * Math.pow(t, 0.54)), 0.62)
-    const pinnateLobes = 0.72 + 0.34 * Math.pow(0.5 + 0.5 * Math.cos((t - 0.14) * Math.PI * 6.8), 0.75)
+    const pinnateLobes = 0.18 + 0.92 * Math.pow(0.5 + 0.5 * Math.cos((t - 0.13) * Math.PI * 9), 0.74)
     return Math.max(0.07, plumeEnv * pinnateLobes)
   }
   if (contour === 'cabbage-cup') {
@@ -4196,6 +4129,85 @@ function writeUnitNorm(outNorm: Float32Array | undefined, v3: number, nx: number
     outNorm[v3] = 0
     outNorm[v3 + 1] = 1
     outNorm[v3 + 2] = 0
+  }
+}
+
+// Corn and its three sheathing bracts share one inclined local frame. v
+// measures height along the ear, so kernel rows keep their width on a tilt.
+function cobProfile(v: number): number {
+  return (0.62 - 0.14 * v) * Math.sqrt(Math.max(0, 1 - (2 * v - 1) ** 4))
+}
+
+// Sweep four tapering silk strands from just inside the tip. The radial
+// tangent of each curve supplies its normal frame without allocating vectors.
+function writeCornSilk(
+  start: number, ear: CropFruitDef, tilt: number, width: number, height: number,
+  ax: number, ay: number, az: number, out: Float32Array, norm?: Float32Array,
+) {
+  const ox = ear.outDirX, oz = ear.outDirZ, sn = Math.sin(tilt), cs = Math.cos(tilt)
+  let p = start * 3
+  for (let k = 0; k < SILK_STRANDS; k++) {
+    const a = 0.54 + k * 2.4
+    const ca = Math.cos(a), sa = Math.sin(a)
+    const rx = cs * ox * ca + oz * sa, ry = -sn * ca, rz = cs * oz * ca - ox * sa
+    const tx = oz * ca - cs * ox * sa, ty = sn * sa, tz = -ox * ca - cs * oz * sa
+    const lift = height * (0.63 + k * 0.055), curl = width * (0.26 - k * 0.058)
+    for (let i = 0; i <= SILK_SEGMENTS; i++) {
+      const t = i / SILK_SEGMENTS
+      const along = 2.99 * height + lift * t * (1 - (0.70 - k * 0.10) * t)
+      const radial = width * 0.033 + curl * t * t
+      const pitch = Math.atan2(2 * curl * t, lift * (1 - (1.40 - k * 0.20) * t))
+      const radius = 0.039 * width * (1 - t * t)
+      for (let j = 0; j < SILK_SIDES; j++, p += 3) {
+        const phi = 2 * Math.PI * j / SILK_SIDES
+        const u = Math.cos(pitch) * Math.cos(phi), v = Math.sin(phi), w = -Math.sin(pitch) * Math.cos(phi)
+        const nx = u * rx + v * tx + w * sn * ox
+        const ny = u * ry + v * ty + w * cs
+        const nz = u * rz + v * tz + w * sn * oz
+        out[p] = ax + sn * ox * along + rx * radial + nx * radius
+        out[p + 1] = ay + cs * along + ry * radial + ny * radius
+        out[p + 2] = az + sn * oz * along + rz * radial + nz * radius
+        writeUnitNorm(norm, p, nx, ny, nz)
+      }
+    }
+  }
+}
+
+function writeCornHusk(
+  leaf: CropPlumpLeafDef, ear: CropFruitDef, sc: CropRigScratch, index: number,
+  base: number, boundary: number, peel: number, wilt: number,
+  out: Float32Array, norm?: Float32Array,
+): void {
+  const ox = ear.outDirX, oz = ear.outDirZ
+  const sn = Math.sin(sc.earTilt[index]), cs = Math.cos(sc.earTilt[index])
+  const radius = sc.fruitWidth[index], length = sc.fruitHeight[index] * 3.08
+  const az = leaf.azimuth - Math.atan2(oz, ox)
+  const cols = leaf.ringCols
+  const lastRing = leaf.greenSegs + leaf.ochreSegs + 1
+  for (let ring = 0; ring <= lastRing + 1; ring++) {
+    const cap = ring > lastRing
+    const u = cap ? 1 : ring <= leaf.greenSegs
+      ? boundary * ring / leaf.greenSegs
+      : boundary + (0.988 - boundary) * (ring - leaf.greenSegs - 1) / leaf.ochreSegs
+    const spread = peel + 0.33 * wilt
+    const tip = MathUtils.smoothstep(u, 0.37, 1)
+    const v = u * Math.max(0.36, 1 - spread * 0.45)
+    const along = length * v
+    const halfAngle = (1.27 - 0.48 * tip) * (1 - u ** 4)
+    const envelope = cobProfile(v) + 0.065 * Math.sin(Math.PI * u) + spread * tip * tip * 0.93
+    for (let c = 0; c < (cap ? 1 : cols); c++) {
+      const phi = az - LEAF_RING_LAT[c] * halfAngle
+      const ca = Math.cos(phi), sa = Math.sin(phi)
+      const dx = cs * ox * ca - oz * sa, dy = -sn * ca, dz = cs * oz * ca + ox * sa
+      const rad = radius * (envelope + LEAF_RING_THK[c] * 0.07 * Math.sin(u * Math.PI))
+      const p = (leaf.vertStart + ring * cols + c) * 3
+      out[p] = sc.axisNodePos[base] + sn * ox * along + dx * rad
+      out[p + 1] = sc.axisNodePos[base + 1] + cs * along + dy * rad
+      out[p + 2] = sc.axisNodePos[base + 2] + sn * oz * along + dz * rad
+      const side = LEAF_RING_NY[c] < 0 ? -1 : 1
+      const slope = 0.68 * Math.exp(-u * 12) + spread * tip * 0.72
+      writeUnitNorm(norm, p, side * (dx - sn * ox * slope), side * (dy - cs * slope), side * (dz - sn * oz * slope))
+    }
   }
 }
 
@@ -4309,10 +4321,19 @@ export function evaluateCropRigAtStage(
   for (let fi = 0; fi < fruits.length; fi++) {
     const fr = fruits[fi]
     const uGrow = clamp01((s - fr.sSet) / Math.max(1e-4, fr.sSizeFull - fr.sSet))
-    const g = evalMgPop(uGrow, fruitOv * 1.05)
-    const wiltShrink = 1 - 0.24 * evalWiltMg(fr.sWiltStart, fr.sWiltEnd)
-    const rRatio = g * wiltShrink
-    sc.fruitMass[fi] = rRatio * rRatio * rRatio
+    const grounded = fr.species === 'pumpkin'
+    const gradual = grounded || fr.species === 'corn'
+    const amp = gradual ? fruitOv * 0.24 : fruitOv * 1.08
+    const grow = evalMgPop(uGrow, amp)
+    const wilt = evalWiltMg(fr.sWiltStart, fr.sWiltEnd)
+    const size = seedCollapse * (s < 2.05 ? 0 : Math.max(gradual ? 0 : 0.032, grow))
+    const scale = size * (1 - (grounded ? 0.16 : 0.25) * wilt)
+    const radius = fr.radius * scale
+    const jelly = 1 + amp * 0.34 * Math.sin(Math.PI * 2.4 * uGrow ** 1.05) * (1 - uGrow) ** 0.95
+    sc.fruitWidth[fi] = radius * jelly
+    sc.fruitHeight[fi] = radius / (jelly * jelly)
+    sc.fruitMass[fi] = scale ** 3
+    if (fr.species === 'corn') sc.earTilt[fi] = 0.36 + fi * 0.055 + 0.20 * spec.fruitSag * size + 0.50 * wilt
   }
 
   // 2. Evaluate Hierarchical Phytomer Axes
@@ -4364,6 +4385,24 @@ export function evaluateCropRigAtStage(
     prevSx /= psl; prevSz /= psl
 
     let cumLen = 0
+    // The peduncle and the stem on the picked fruit share a single
+    // endpoint derived from the fruit's live radius and the ground profile.
+    let gourdSpan = 0, gourdRise = 0
+    if (ax.gourdIndex !== undefined) {
+      const fi = ax.gourdIndex
+      const stem = axes[fruits[fi].axisId]
+      const arch = axes[stem.parentAxis]
+      const socket = (arch.parentAxis * maxN + arch.parentNode) * 3
+      const w = sc.fruitWidth[fi], h = sc.fruitHeight[fi]
+      const bud = 1 - quintic01(0, 0.35, w / fruits[fi].radius)
+      gourdSpan = w + bud * 0.054
+      const x = sc.axisNodePos[socket] + ax.bendDirX * gourdSpan * GOURD_REACH
+      const z = sc.axisNodePos[socket + 2] + ax.bendDirZ * gourdSpan * GOURD_REACH
+      const support = spec.soilMound ? pumpkinSupportY(spec.soilRadius, x, z, w, h) : 0
+      gourdRise = h + (support + 0.07 * bud - sc.axisNodePos[socket + 1]) / GOURD_SOCKET_Y
+    }
+    const spentScape = ax.kind === 'pedicel' && (spec.species === 'carrot' || spec.species === 'cabbage')
+      ? 1 - quintic01(3.28, 3.86, s) : 1
     let maxInitS = 99
     let maxDoneS = 0
     for (let j = 0; j < N; j++) {
@@ -4375,11 +4414,20 @@ export function evaluateCropRigAtStage(
       const uRaw = clamp01((s - ax.sOn[j]) / Math.max(1e-4, ax.sFull[j] - ax.sOn[j]))
       const springAmp = (ax.parentAxis < 0 && j === 0) ? ov * 0.45 : ov * 0.72
       const elon = parentAlive * seedCollapse * evalMgPop(uRaw, springAmp)
-      const wiltShrinkAx = ax.kind === 'pedicel' ? (1 - 0.72 * wiltW) : (1 - 0.05 * wiltW)
-      const segLen = ax.matLengths[j] * elon * wiltShrinkAx
+      const lockedBase = ax.parentAxis < 0 && j === 0
+      const wiltShrinkAx = lockedBase || ax.gourdIndex !== undefined ? 1 : 1 - (ax.kind === 'pedicel' ? 0.72 : 0.05) * wiltW
+      let segLen = ax.matLengths[j] * elon * wiltShrinkAx * spentScape
 
       let dx = ax.restDirs[j * 3], dy = ax.restDirs[j * 3 + 1], dz = ax.restDirs[j * 3 + 2]
-      if (pRotInv1m > 0) {
+      if (ax.gourdIndex !== undefined) {
+        const [horizontal, vertical] = (ax.gourdNeck ? GOURD_NECK : GOURD_ARCH)[j]
+        dx = ax.bendDirX * horizontal * gourdSpan
+        dy = vertical * gourdRise
+        dz = ax.bendDirZ * horizontal * gourdSpan
+        const length = Math.hypot(dx, dy, dz) || 1
+        segLen = length * elon
+        dx /= length; dy /= length; dz /= length
+      } else if (pRotInv1m > 0) {
         const c1x = pRotCy * dz - pRotCz * dy, c1y = pRotCz * dx - pRotCx * dz, c1z = pRotCx * dy - pRotCy * dx
         const c2x = pRotCy * c1z - pRotCz * c1y, c2y = pRotCz * c1x - pRotCx * c1z, c2z = pRotCx * c1y - pRotCy * c1x
         dx += c1x + c2x * pRotInv1m; dy += c1y + c2y * pRotInv1m; dz += c1z + c2z * pRotInv1m
@@ -4389,13 +4437,13 @@ export function evaluateCropRigAtStage(
 
       let pitchBend = 0
       if (j === 0 && hypHookRad > 1e-4) pitchBend += hypHookRad * 0.85
-      if (ax.bowCompliance > 0 && loadMass > 1e-4) {
+      if (!lockedBase && ax.bowCompliance > 0 && loadMass > 1e-4) {
         const armWeight = ax.kind === 'main'
           ? (j >= N - 2 ? (j - (N - 3)) * 0.55 : 0)
           : Math.pow((j + 1) / N, 1.15)
         pitchBend += ax.bowCompliance * spec.fruitSag * loadMass * armWeight
       }
-      if (wiltW > 1e-4 && j >= ax.wiltAnchorNode) {
+      if (!lockedBase && wiltW > 1e-4 && j >= ax.wiltAnchorNode) {
         const span = Math.max(1, N - ax.wiltAnchorNode)
         const wProg = (j - ax.wiltAnchorNode + 1) / span
         pitchBend += ax.wiltCompliance * wiltStrength * wiltW * Math.pow(wProg, 1.25)
@@ -4452,7 +4500,8 @@ export function evaluateCropRigAtStage(
     for (let k = 0; k <= N; k++) {
       if (cumLen <= 1e-5) { sc.axisNodeRad[base1 + k] = 0; continue }
       const distFromLiveTip = Math.max(0, cumLen - sc.axisNodeArc[base1 + k])
-      const cone = k === 0 ? 1.0 : MathUtils.lerp(quintic01(0, coneSpan, distFromLiveTip), 1.0, apexFinished)
+      const socketWidth = k > 0 ? 0.68 * quintic01(ax.sOn[k - 1], ax.sFull[k - 1], s) : 1
+      const cone = Math.max(socketWidth, MathUtils.lerp(quintic01(0, coneSpan, distFromLiveTip), 1, apexFinished))
       const nodeBump = ax.kind === 'main' && k > 0 && k < N ? (spec.species === 'corn' ? 1.12 : 1.04) : 1.0
       sc.axisNodeRad[base1 + k] = ax.nodeRadii[k] * cambial * cone * nodeBump
     }
@@ -4464,12 +4513,16 @@ export function evaluateCropRigAtStage(
     const emitTubeBand = (vBase: number, rings: number, u0: number, u1: number) => {
       for (let r = 0; r < rings; r++) {
         const p = rings > 1 ? r / (rings - 1) : 0
-        const uSurface = (u0 + p * (u1 - u0)) * activeMatFrac
-        sampleAxisAtMaterialU(ax, uSurface, sc, SAMPLE_BUF)
+        const uSurface = u0 + p * (u1 - u0)
+        sampleAxisAtLiveU(ax, uSurface, sc, SAMPLE_BUF)
         const cx = SAMPLE_BUF[0], cy = SAMPLE_BUF[1], cz = SAMPLE_BUF[2]
         const sx = SAMPLE_BUF[6], sy = SAMPLE_BUF[7], sz = SAMPLE_BUF[8]
         const bx = SAMPLE_BUF[9], by = SAMPLE_BUF[10], bz = SAMPLE_BUF[11]
-        const rad = activeMatFrac <= 1e-4 ? 0 : SAMPLE_BUF[12]
+        let rad = activeMatFrac <= 1e-4 ? 0 : SAMPLE_BUF[12]
+        // The primary axis becomes the fleshy taproot below the leaf crown.
+        if (spec.species === 'carrot' && ax.parentAxis < 0) {
+          rad *= 1 - quintic01(2.36, 2.95, s) * (1 - MathUtils.smoothstep(cy, rig.rootY + 0.04, rig.rootY + 0.10))
+        }
 
         for (let seg = 0; seg <= ax.radialSegs; seg++) {
           const ang = (seg / ax.radialSegs) * Math.PI * 2
@@ -4493,7 +4546,7 @@ export function evaluateCropRigAtStage(
 
     if (ax.hasTipCap) {
       const tipV3 = (b1Start + ax.greenRings * stride) * 3
-      sampleAxisAtMaterialU(ax, activeMatFrac, sc, SAMPLE_BUF)
+      sampleAxisAtLiveU(ax, 1, sc, SAMPLE_BUF)
       const tipExt = activeMatFrac <= 1e-4 ? 0 : SAMPLE_BUF[12] * 0.55
       outPos[tipV3] = SAMPLE_BUF[0] + SAMPLE_BUF[3] * tipExt
       outPos[tipV3 + 1] = Math.max(floorY, SAMPLE_BUF[1] + SAMPLE_BUF[4] * tipExt)
@@ -4520,6 +4573,10 @@ export function evaluateCropRigAtStage(
     const huskPeel = lf.huskPeelRad !== 0 ? evalMgPop(clamp01((s - 3.22) / 0.72), ov * 0.85) * lf.huskPeelRad : 0
 
     const bLeaf = 0.986 - 0.951 * wiltColor
+    if (lf.earIndex !== undefined) {
+      writeCornHusk(lf, fruits[lf.earIndex], sc, lf.earIndex, pBase3, bLeaf, huskPeel, wilt, outPos, outNorm)
+      continue
+    }
 
     let outX = Math.cos(lf.azimuth), outY = 0, outZ = Math.sin(lf.azimuth)
     if (lf.radialOffset > 0 && parentAlive > 0 && tauRaw > 0) {
@@ -4534,7 +4591,7 @@ export function evaluateCropRigAtStage(
       ax += outX * horizDrift
       az += outZ * horizDrift
       ay = MathUtils.lerp(ay, lf.absciseTargetY, quinticUnit(abscise))
-      lifeScale *= (1 - 0.75 * abscise)
+      lifeScale *= 1 - abscise
     }
 
     outY -= (stx * outX + stz * outZ) * 0.34
@@ -4747,7 +4804,7 @@ export function evaluateCropRigAtStage(
       + petalFlutter
       + (st.isCalyx ? wiltT * (isSunflower ? -0.30 : 0.28) : foldT * (isSunflower ? -0.60 : 1.15))
 
-    const pThk = Math.max(0.0024, rad * (st.isCalyx ? 0.075 : 0.064))
+    const pThk = rad * (st.isCalyx ? 0.075 : 0.064)
     const hubOff = rad * (st.isCalyx ? -0.02 : 0.03 * (1 - foldT))
     const hub3 = st.vertStart * 3
     outPos[hub3] = cx + fx * hubOff
@@ -4845,27 +4902,22 @@ export function evaluateCropRigAtStage(
     const parentAlive = sc.axisTotLen[fr.axisId] > 1e-4 ? 1 : 0
 
     const uGrow = clamp01((s - fr.sSet) / Math.max(1e-4, fr.sSizeFull - fr.sSet))
-    const growPop = evalMgPop(uGrow, fruitOv * 1.08)
     const ripeT = quintic01(fr.sRipeStart, fr.sRipeEnd, s)
     const wiltT = evalWiltMg(fr.sWiltStart, fr.sWiltEnd)
     const wiltColor = quintic01(fr.sWiltStart, fr.sWiltEnd, s)
 
-    const jelly = (uGrow > 0 && uGrow < 1)
-      ? fruitOv * 0.36 * Math.sin(Math.PI * 2.4 * Math.pow(uGrow, 1.05)) * Math.pow(1 - uGrow, 0.95)
-      : 0
-    const squashXZ = 1 + jelly
-    const stretchY = 1 / Math.max(0.72, 1 + jelly * 0.85)
-
-    const sizeFrac = parentAlive * seedCollapse * (s < 2.05 ? 0 : Math.max(0.032, growPop))
-    const shrivelScale = 1 - 0.25 * wiltT
-    const R = fr.radius * sizeFrac * shrivelScale
+    const R = fr.radius * parentAlive * Math.cbrt(sc.fruitMass[fi])
+    const width = sc.fruitWidth[fi] * parentAlive
+    const height = sc.fruitHeight[fi] * parentAlive
     const lenBoost = (fr.species === 'chili' || fr.species === 'eggplant') && uGrow > 0 && uGrow < 1
       ? 1 + 0.16 * Math.sin(Math.PI * uGrow)
       : 1.0
 
-    const bW0 = fr.species === 'sunflower' ? 0.006 : 0.032
+    const bW0 = fr.species === 'sunflower' || fr.species === 'corn' ? 0.006 : 0.032
     const bW = bW0 + (0.952 - bW0) * wiltColor
-    const bR = Math.max(bW + 0.022, Math.min(0.978, 0.056 + (fr.maxRipeBoundary - 0.056) * ripeT))
+    const bR = fr.species === 'corn' || fr.species === 'pumpkin'
+      ? MathUtils.lerp(bW, 1, fr.maxRipeBoundary < 0.5 ? 0 : ripeT)
+      : Math.max(bW + 0.022, Math.min(0.978, 0.056 + (fr.maxRipeBoundary - 0.056) * ripeT))
 
     const stx = sc.axisNodeTan[pBase3], sty = sc.axisNodeTan[pBase3 + 1], stz = sc.axisNodeTan[pBase3 + 2]
     const stride = fr.lonSegs + 1
@@ -4883,10 +4935,8 @@ export function evaluateCropRigAtStage(
           const rx = cPhi * sinT
           const rz = sPhi * sinT
           let ry = cosT - 1
-          let radX = R * squashXZ, radY = R * stretchY, radZ = R * squashXZ
+          let radX = width, radY = height, radZ = width
           let bendOffX = 0, bendOffZ = 0
-          let ribAzNorm = 0
-
           if (fr.species === 'tomato') {
             // Smooth plump round tomato (`ShuCai007` — subtle 3% organic roundness, zero striped ridges!)
             const lobe = 1 + (0.025 + 0.068 * wiltT) * Math.cos(5 * phi) * sinT
@@ -4916,21 +4966,21 @@ export function evaluateCropRigAtStage(
             bendOffZ = Math.pow(v, 1.8) * R * 0.12 * fr.outDirZ
           } else if (fr.species === 'carrot') {
             // `ShuCai003` Iconic Tall Plump Conical Emerged Carrot (`height : width ~ 1.45 : 1`, plump upper shoulder tapering conically to soil)!
-            const shoulderTaper = (1.30 - 0.58 * Math.pow(v, 0.78)) * (0.94 + 0.16 * Math.sin(v * Math.PI))
-            const cRad = R * squashXZ * 0.74 * shoulderTaper * (1 - 0.08 * wiltT * Math.sin(phi * 5 + v * 6))
-            const topCollarDimple = Math.exp(-v * 9.0) * 0.08 * (1 - Math.exp(-v * 40))
-            const yRise = (0.5 * (cosT + 1) - topCollarDimple) * R * stretchY * 1.94
+            const shoulderTaper = 1.40 - 1.02 * v
+            const cRad = width * 0.79 * shoulderTaper * (1 - 0.05 * wiltT * Math.sin(phi * 5 + v * 6))
+            const yRise = 2.42 * height * (1 - Math.pow(v, 1.54))
             const vi3 = (vBase + iv * stride + iu) * 3
             outPos[vi3] = ax + rx * cRad
             outPos[vi3 + 1] = Math.max(floorY, ay + yRise)
             outPos[vi3 + 2] = az + rz * cRad
-            writeUnitNorm(outNorm, vi3, cPhi * sinT * 1.25, cosT * 0.65 + 0.22, sPhi * sinT * 1.25)
+            const radial = 2.42 * 1.54 * Math.pow(v, 0.54)
+            writeUnitNorm(outNorm, vi3, cPhi * radial, 0.79 * (cosT * Math.PI * shoulderTaper - 1.02 * sinT), sPhi * radial)
             continue
           } else if (fr.species === 'cabbage') {
             // `ShuCai002` Plump Ovoid-Spherical Chartreuse-Jade Wrapped Cabbage Heart (`height : width ~ 1.12 : 1`)!
             const lobe3 = 1 + 0.048 * Math.cos(3 * phi + v * 2.2) * sinT
-            const cabRad = R * squashXZ * 0.94 * lobe3 * (1 - 0.10 * wiltT * Math.sin(phi * 5 + v * 4))
-            const yHead = (0.5 * (cosT + 1) * 1.98 - 0.10) * R * stretchY
+            const cabRad = width * 0.94 * lobe3 * (1 - 0.10 * wiltT * Math.sin(phi * 5 + v * 4))
+            const yHead = (0.5 * (cosT + 1) * 1.98 - 0.10) * height
             const vi3 = (vBase + iv * stride + iu) * 3
             outPos[vi3] = ax + rx * cabRad
             outPos[vi3 + 1] = Math.max(floorY, ay + yHead)
@@ -4938,16 +4988,23 @@ export function evaluateCropRigAtStage(
             writeUnitNorm(outNorm, vi3, rx * 1.02, cosT * 0.98, rz * 1.02)
             continue
           } else if (fr.species === 'pumpkin') {
-            // `ShuCai006` Hero 8-Ribbed Oblate Harvest Gourd with deep stem-basin dimple & sculpted cushion ribs!
-            const ribEnv = Math.pow(sinT, 0.85)
-            const rib8 = 1 + 0.088 * Math.cos(8 * phi) * ribEnv
-            radX *= 1.18 * rib8
-            radZ *= 1.18 * rib8
-            radY *= 0.84
-            const topDimple = Math.exp(-v * 7.2) * 0.22 * (1 - Math.exp(-v * 40))
-            const botDimple = Math.exp(-(1 - v) * 8.5) * 0.12 * (1 - Math.exp(-(1 - v) * 40))
-            ry = ry - topDimple + botDimple
-            ribAzNorm = 0.56 * Math.sin(8 * phi) * ribEnv
+            // Oblate squash with a recessed stem basin. Differentiate the
+            // longitude and latitude profiles for smooth normals in the ribs.
+            const valley = (1 - Math.cos(8 * phi)) * 0.5
+            const groove = (0.12 + 0.025 * wiltT) * valley ** 2
+            const shoulder = 1.08 * (1 + 0.16 * cosT ** 2)
+            const profile = shoulder * sinT * (1 - groove * sinT)
+            const basin = Math.exp(-6 * (1 - cosT))
+            const y = 0.80 * (1 + cosT) - 0.22 * basin
+            const vi3 = (vBase + iv * stride + iu) * 3
+            outPos[vi3] = ax + cPhi * width * profile
+            outPos[vi3 + 1] = Math.max(floorY, ay + height * (y - GOURD_SOCKET_Y))
+            outPos[vi3 + 2] = az + sPhi * width * profile
+            const radial = sinT * (0.8 - 1.32 * basin)
+            const tangent = radial * (0.12 + 0.025 * wiltT) * 8 * valley * Math.sin(8 * phi) * sinT / (1 - groove * sinT)
+            const up = cosT * (shoulder * (1 - 2 * groove * sinT) - 0.3456 * sinT ** 2 * (1 - groove * sinT))
+            writeUnitNorm(outNorm, vi3, radial * cPhi - tangent * sPhi, up, radial * sPhi + tangent * cPhi)
+            continue
           } else if (fr.species === 'eggplant') {
             // `ShuCai004` Glossy Curved Pyriform / Crescent Royal-Purple Eggplant!
             const pearProfile = 0.52 + 0.58 * Math.pow(Math.sin(Math.min(1, v * 0.86 + 0.12) * Math.PI * 0.80), 0.76)
@@ -4957,17 +5014,19 @@ export function evaluateCropRigAtStage(
             bendOffX = Math.pow(v, 1.72) * R * 0.45 * fr.outDirX
             bendOffZ = Math.pow(v, 1.72) * R * 0.45 * fr.outDirZ
           } else if (fr.species === 'corn') {
-            const cobPhi = -phi
-            const cobEnv = 0.64 * (1.12 - 0.28 * v)
-            const cRad = R * squashXZ * cobEnv
-            const along = (1 - cosT) * R * stretchY * 1.52
+            const sn = Math.sin(sc.earTilt[fi]), cs = Math.cos(sc.earTilt[fi])
+            const ox = fr.outDirX, oz = fr.outDirZ
+            const dx = cs * ox * cPhi + oz * sPhi, dy = -sn * cPhi, dz = cs * oz * cPhi - ox * sPhi
+            const cRad = width * cobProfile(v)
+            const along = height * 3.08 * v
             const vi3 = (vBase + iv * stride + iu) * 3
-            const rnx = Math.cos(cobPhi) * sinT
-            const rnz = Math.sin(cobPhi) * sinT
-            outPos[vi3] = ax + rnx * cRad + (0.022 + along * 0.70) * fr.outDirX
-            outPos[vi3 + 1] = Math.max(floorY, ay + along * 0.78)
-            outPos[vi3 + 2] = az + rnz * cRad + (0.022 + along * 0.70) * fr.outDirZ
-            writeUnitNorm(outNorm, vi3, rnx + fr.outDirX * (-cosT * 0.35), -cosT * 0.75, rnz + fr.outDirZ * (-cosT * 0.35))
+            outPos[vi3] = ax + dx * cRad + ox * sn * along
+            outPos[vi3 + 1] = ay + dy * cRad + cs * along
+            outPos[vi3 + 2] = az + dz * cRad + oz * sn * along
+            const z = 2 * v - 1
+            const side = Math.sqrt(Math.max(0, 1 - z ** 4)) * 3.08
+            const end = 0.14 * (1 - z ** 4) + (0.62 - 0.14 * v) * 4 * z ** 3
+            writeUnitNorm(outNorm, vi3, dx * side + sn * ox * end, dy * side + cs * end, dz * side + sn * oz * end)
             continue
           } else if (fr.species === 'sunflower') {
             let sunX = fr.outDirX, sunY = 0.50, sunZ = fr.outDirZ
@@ -4993,8 +5052,8 @@ export function evaluateCropRigAtStage(
             const thDisc = v * Math.PI * 0.72
             const sAng = -phi
             const ca = Math.cos(sAng), sa = Math.sin(sAng)
-            const rimR = R * 1.06 * squashXZ * Math.sin(thDisc)
-            const bulge = R * stretchY * (0.10 + 0.20 * Math.cos(thDisc))
+            const rimR = width * 1.06 * Math.sin(thDisc)
+            const bulge = height * (0.10 + 0.20 * Math.cos(thDisc))
             const vi3 = (vBase + iv * stride + iu) * 3
             const rdx = s1x * ca + s2x * sa
             const rdy = s2y * sa
@@ -5024,9 +5083,9 @@ export function evaluateCropRigAtStage(
           writeUnitNorm(
             outNorm,
             vi3,
-            (rx - sPhi * ribAzNorm * 0.28) * invRx,
+            rx * invRx,
             cosT * invRy,
-            (rz + cPhi * ribAzNorm * 0.28) * invRz,
+            rz * invRz,
           )
         }
       }
@@ -5038,6 +5097,9 @@ export function evaluateCropRigAtStage(
     emitFruitBand(wBase, fr.witherSegs, 0, bW)
     emitFruitBand(rBase, fr.ripeSegs, bW, bR)
     emitFruitBand(uBase, fr.unripeSegs, bR, 1.0)
+    if (fr.silkStart !== undefined) {
+      writeCornSilk(fr.silkStart, fr, sc.earTilt[fi], width, height, ax, ay, az, outPos, outNorm)
+    }
   }
 
   // 6. Whole-Plant MG Stage-Transition Anticipation Crouch & Spring Bounce Pulse

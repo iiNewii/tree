@@ -132,6 +132,9 @@
 .eco-empty-hint[hidden] { display: none; }
 .s-section { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--frame); }
 .s-section summary { font-weight: 700; cursor: pointer; font-size: 12px; padding-bottom: 5px; color: #2f4a35; }
+.s-crop-stages { display: grid; grid-template-columns: 86px repeat(3, 1fr); align-items: center; gap: 6px; font-size: 11.5px; color: #405c45; margin: 3px 0 6px; }
+.s-crop-stages button { min-width: 0; padding: 4px 0; font-size: 11.5px; }
+.s-crop-stages button[aria-pressed=true] { color: #fff; background: #3e6a48; border-color: #3e6a48; }
 .s-note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 2px 0 6px; }
 .s-texture { display: flex; gap: 10px; align-items: center; margin: 4px 0; }
 .s-texture canvas { width: 52px; height: 52px; border-radius: 6px; border: 1px solid #e0e4d8;

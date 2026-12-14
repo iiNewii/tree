@@ -737,8 +737,9 @@ export async function executeMcpTool(name, args = {}, bridgeCall) {
         ...(args.toStage !== undefined ? { toStage: args.toStage } : {}),
         ...(Array.isArray(args.packStages) ? { packStages: args.packStages } : {}),
         ...(typeof args.keyframesPerStage === 'number' ? { keyframesPerStage: args.keyframesPerStage } : {}),
+        // Crop exporters default to animation. Preserve a caller's explicit opt-out across the bridge.
+        exportGrowthAnimation: wantAnim,
         ...(wantAnim ? {
-          exportGrowthAnimation: true,
           growthKeyframes: typeof args.growthKeyframes === 'number' ? args.growthKeyframes : 12,
           growthAdaptiveKeyframes: Boolean(args.growthAdaptiveKeyframes),
           ...(growthSpec ? { growthSpec } : {}),

@@ -243,7 +243,7 @@ export class Viewer {
     this.renderer.shadowMap.needsUpdate = true
   }
 
-  frame(view: Camera, center?: Vector3, bounds?: Box3) {
+  frame(view: Camera, center?: Vector3, bounds?: Box3, bottomInsetPx = 0) {
     this.fixedView = view
     const h = this.shownHeight
     const focus = center ?? bounds?.getCenter(new Vector3()) ?? new Vector3(0, h * .495, 0)
@@ -258,6 +258,13 @@ export class Viewer {
         Math.abs(axis.x) * size.x + Math.abs(axis.y) * size.y + Math.abs(axis.z) * size.z
       this.frameHeight = projectedSize(up) * 1.14
       this.frameWidth = projectedSize(right) * 1.14
+      if (bottomInsetPx > 0) {
+        const height = Math.max(1, this.host.clientHeight)
+        const inset = Math.min(0.65, bottomInsetPx / height)
+        this.frameHeight /= 1 - inset
+        const scale = Math.max(this.frameHeight, this.frameWidth * height / Math.max(1, this.host.clientWidth))
+        focus.addScaledVector(up, -inset * scale * 0.5)
+      }
     }
     this.controls.enableDamping = false
     this.controls.update()

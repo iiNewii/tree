@@ -16,7 +16,7 @@ import {
 } from '../tree/growth'
 import { buildSkeleton } from '../tree/skeleton'
 import { lodPresets, optimizeAt, solveForTriangleBudget } from '../tree/optimize'
-import { defaultOptimize, defaultVine, parseTreeSpec, presetIds, presets, presetSpec, type BranchEdit, type LeafNormalEditSpec, type PresetId, type TreeKind, type TreeSpec, type VinePathSpec } from '../tree/spec'
+import { cropPresetId, defaultOptimize, defaultVine, parseTreeSpec, presetIds, presets, presetSpec, type BranchEdit, type LeafNormalEditSpec, type PresetId, type TreeKind, type TreeSpec, type VinePathSpec } from '../tree/spec'
 import { buildHostMeshIndexFromObject, buildVinePreviewHost, type HostMeshIndex, type VinePreviewHostResult } from '../tree/vine-host'
 import { parseHostGlbArrayBuffer, type ImportedGlbHostResult } from '../tree/vine-host-import'
 import { CrownEditor, type EditSubMode, type GizmoKind, type NormalTool } from './editor'
@@ -77,8 +77,9 @@ const viewLabel: Record<View, string> = { final: '成品', skeleton: '枝干骨�
 const byId = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const fmt = new Intl.NumberFormat('zh-CN')
 const lowIds: PresetId[] = ['shrub-round', 'shrub-spread', 'shrub-flower', 'conifer-shrub', 'grass-clump', 'grass-narrow', 'grass-dense', 'grass-tall', 'fern']
+const cropIds = presetIds.filter(id => presets[id].kind === 'crop')
 const presetGroups: [string, PresetId[]][] = [
-  ['🌾 农场作物 · 5 套六阶段作物', presetIds.filter(id => presets[id].kind === 'crop')],
+  [`🌾 农场作物 · ${cropIds.length} 套六阶段作物`, cropIds],
   ['风格化植物 · 16 套高精库', presetIds.filter(id => presets[id].kind === 'botanical')],
   ['阔叶树', presetIds.filter(id => presets[id].kind === 'broadleaf' && !lowIds.includes(id))],
   ['针叶树', presetIds.filter(id => presets[id].kind === 'conifer' && !lowIds.includes(id))],
@@ -291,19 +292,20 @@ function defaultCameraForPlant(plant: TreeSpec): Camera {
   return plant.lotus.withStems ? 'angle' : 'top'
 }
 let camera = defaultCameraForPlant(spec)
-let lotusBounds: Box3 | undefined
+let modelBounds: Box3 | undefined
 
 function frameStudioViewport() {
   if (!viewer) return
   const dockOpen = Boolean(growthUi?.isOpen())
-  if (dockOpen && !lotusBounds && frameHeight > 0) {
+  if (dockOpen && !modelBounds && frameHeight > 0) {
     // Lift the 3D plant cleanly into the upper 70% of the canvas so the bottom floating timeline dock never occludes soil or sprouts!
     viewer.shownHeight = frameHeight * 1.34
     viewer.frame(camera, new Vector3(0, frameHeight * 0.30, 0))
     return
   }
   if (frameHeight > 0) viewer.shownHeight = frameHeight
-  viewer.frame(camera, undefined, lotusBounds)
+  const inset = spec.kind === 'crop' && dockOpen ? byId('growth-dock').offsetHeight + 20 : 0
+  viewer.frame(camera, undefined, modelBounds, inset)
 }
 
 function syncCameraButtons() {
@@ -634,6 +636,10 @@ function invalidateGrowthRig() {
       rig.apply(growthUi.getProgress(), growthUi.getSpec())
     }
   }
+  if (spec.kind === 'crop') {
+    byId('stat-twigs').textContent = String(listCropHarvestFruits(asset?.group).length)
+    syncCropStageButtons()
+  }
   growthUi?.syncHarvestFruits()
 }
 
@@ -681,7 +687,7 @@ function remeshOptimizeOnly(final = true): boolean {
   const started = performance.now()
   try {
     if (!asset.remeshForOptimize(spec)) return false
-    asset.display(view)
+    if (spec.kind !== 'crop') asset.display(view)
     for (const [key, value] of Object.entries(asset.stats)) {
       const el = document.getElementById('stat-' + key)
       if (el) el.textContent = fmt.format(value)
@@ -737,7 +743,8 @@ function rebuild(reframe: boolean, final = true) {
     const aspect = viewer.host.clientWidth / Math.max(1, viewer.host.clientHeight)
     if (reframe || !frameHeight) frameHeight = Math.max(height * 1.05, (span + height * .12) / Math.max(.56, aspect) / 1.16)
     viewer.showModel(studioStageRoot, frameHeight, false)
-    lotusBounds = spec.kind === 'lotus' || spec.kind === 'underwater' ? box : undefined
+    // Hold the mature bounds throughout playback so the camera stays still as the seedling grows.
+    modelBounds = spec.kind === 'lotus' || spec.kind === 'underwater' || spec.kind === 'crop' ? box : undefined
     if (reframe) {
       frameStudioViewport()
       syncCameraButtons()
@@ -750,8 +757,8 @@ function rebuild(reframe: boolean, final = true) {
       const el = document.getElementById('stat-' + key)
       if (el) el.textContent = fmt.format(value)
     }
-    byId('label-branches').textContent = spec.kind === 'flowerbed' || spec.kind === 'botanical' ? '茎/叶柄' : spec.kind === 'lotus' ? '荷茎' : spec.kind === 'bamboo' ? '竹竿/枝' : spec.kind === 'underwater' ? '主株/管枝' : spec.kind === 'vine' ? '藤蔓主茎' : spec.kind === 'crop' ? '主茎/果穗' : '枝条'
-    byId('label-twigs').textContent = spec.kind === 'broadleaf' ? '细枝' : '—'
+    byId('label-branches').textContent = spec.kind === 'flowerbed' || spec.kind === 'botanical' ? '茎/叶柄' : spec.kind === 'lotus' ? '荷茎' : spec.kind === 'bamboo' ? '竹竿/枝' : spec.kind === 'underwater' ? '主株/管枝' : spec.kind === 'vine' ? '藤蔓主茎' : spec.kind === 'crop' ? '茎与分枝' : '枝条'
+    byId('label-twigs').textContent = spec.kind === 'broadleaf' ? '细枝' : spec.kind === 'crop' ? '采收总数' : '—'
     byId('label-leaves').textContent = ({ broadleaf: '叶片卡', conifer: '针叶片', palm: '棕榈叶', bamboo: '竹叶卡', lotus: '荷叶', grass: '草叶', fern: '蕨叶', flowerbed: '花朵', botanical: '独立叶片', underwater: '梢端/海草', vine: '藤叶', crop: '作物叶片' } as const)[spec.kind]
     if (spec.kind !== 'broadleaf') byId('stat-twigs').textContent = '—'
     updateOptStatus(asset.stats.triangles, !final)
@@ -841,6 +848,10 @@ const applyStudioParam = (path: string, value: unknown, final: boolean) => {
   if (!final) paramHistory.beginGesture(spec)
   else paramHistory.commitGesture(spec)
   userDirty = true
+  if (path === 'crop.species') {
+    applyParameterSnapshot(setPath(spec, path, value))
+    return
+  }
   if (path === 'optimize.level') {
     spec = { ...spec, optimize: optimizeAt(Number(value), spec.optimize.targetTriangles) }
     panel.sync()
@@ -945,6 +956,20 @@ const applyStudioParam = (path: string, value: unknown, final: boolean) => {
   scheduleBuild(final)
 }
 const panel = bindPanel(byId('panel'), () => spec, applyStudioParam)
+const cropStageButtons = [...byId('panel').querySelectorAll<HTMLButtonElement>('[data-crop-stage]')]
+for (const button of cropStageButtons) {
+  button.onclick = () => growthUi?.setStage(Number(button.dataset.cropStage))
+}
+let lastCropStage = -1
+function syncCropStageButtons() {
+  const stage = growthUi?.isOpen() ? growthUi.getStage() : 4
+  const active = Math.abs(stage - Math.round(stage)) < 0.001 ? Math.round(stage) : -1
+  if (active === lastCropStage) return
+  lastCropStage = active
+  for (const button of cropStageButtons) {
+    button.setAttribute('aria-pressed', String(active === Number(button.dataset.cropStage)))
+  }
+}
 
 async function importStudioGlbHost(buf: ArrayBuffer, filename: string): Promise<ImportedGlbHostResult> {
   const res = await parseHostGlbArrayBuffer(buf, filename, { targetHeight: 2.8 })
@@ -1157,6 +1182,17 @@ async function resetCurrentToFactoryPreset() {
   message(`已恢复「${presets[presetId].name}」为出厂默认参数与贴图`)
 }
 
+function applyParameterSnapshot(next: TreeSpec) {
+  const changedCrop = next.kind === 'crop' && spec.kind === 'crop' && next.crop?.species !== spec.crop?.species
+  if (changedCrop && !activeCustomId && !activeSceneEdit) {
+    presetId = cropPresetId(next.crop?.species) ?? presetId
+    const url = new URL(location.href)
+    url.searchParams.set('preset', presetId)
+    history.replaceState(null, '', url)
+  }
+  applySpec(next, changedCrop)
+}
+
 function applySpec(next: TreeSpec, reframe = true) {
   const prevKind = spec?.kind
   spec = next
@@ -1305,6 +1341,7 @@ if (stageEl) {
       const rig = ensureGrowthRig()
       if (!rig) return
       rig.apply(p, gSpec)
+      if (spec.kind === 'crop') syncCropStageButtons()
       // Throttle dynamic shadow map updates cleanly while playing; always refresh on pause/ends
       growthShadowCounter++
       if (!playing || p <= 0.005 || p >= 0.995 || growthShadowCounter % 3 === 0) {
@@ -2121,7 +2158,7 @@ window.addEventListener('keydown', ev => {
     const prev = paramHistory.undo(spec)
     if (prev) {
       ev.preventDefault()
-      applySpec(prev, false)
+      applyParameterSnapshot(prev)
       message('已撤销参数修改')
     }
   } else if (k === 'y' || (k === 'z' && ev.shiftKey)) {
@@ -2129,7 +2166,7 @@ window.addEventListener('keydown', ev => {
     const next = paramHistory.redo(spec)
     if (next) {
       ev.preventDefault()
-      applySpec(next, false)
+      applyParameterSnapshot(next)
       message('已重做参数修改')
     }
   }
@@ -2521,6 +2558,15 @@ Object.assign(window, {
     }
     const resume = growthUi?.suspendForExport()
     try {
+      if (spec.kind === 'crop' && opts?.exportGrowthAnimation !== false
+        && opts?.stageExportMode !== 'picked-fruit' && opts?.stageExportMode !== 'static-stage') {
+        opts = {
+          mode: 'merged',
+          ...opts,
+          exportGrowthAnimation: true,
+          growthSpec: opts?.growthSpec ?? defaultGrowthSpec('farm-stages'),
+        }
+      }
       const isPickedFruit = opts?.stageExportMode === 'picked-fruit'
       const wantGrowth = !isPickedFruit && Boolean(opts?.exportGrowthAnimation || opts?.stageExportMode === 'multi-clip' || opts?.stageExportMode === 'transition')
       const mergedOpts: ExportGlbOptions | undefined = wantGrowth && !opts?.growthBakeProvider && asset

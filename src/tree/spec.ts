@@ -1601,7 +1601,7 @@ export const presets = {
     branches: { ...stubBranches },
     crop: {
       species: 'tomato', height: 0.92, spread: 0.36, stemRadius: 0.014,
-      leafCount: 9, leafSize: 0.26, flowerCount: 7, fruitCount: 6, fruitSize: 0.072,
+      leafCount: 9, leafSize: 0.26, flowerCount: 6, fruitCount: 5, fruitSize: 0.072,
       fruitSag: 0.58, indeterminate: true, soilMound: false, soilRadius: 0.25, witherIntensity: 0.90,
       stemColor: '#3b8c24', leafColor: '#329e24', flowerColor: '#ffd82e',
       fruitUnripeColor: '#c4e07b', fruitRipeColor: '#e84535', witherColor: '#9e7d3e', soilColor: '#66432b',
@@ -1653,9 +1653,9 @@ export const presets = {
     branches: { ...stubBranches },
     crop: {
       species: 'corn', height: 1.56, spread: 0.50, stemRadius: 0.024,
-      leafCount: 9, leafSize: 0.52, flowerCount: 4, fruitCount: 3, fruitSize: 0.112,
+      leafCount: 11, leafSize: 0.55, flowerCount: 5, fruitCount: 2, fruitSize: 0.116,
       fruitSag: 0.25, indeterminate: false, soilMound: false, soilRadius: 0.28, witherIntensity: 0.90,
-      stemColor: '#48992a', leafColor: '#48a82e', flowerColor: '#edd468',
+      stemColor: '#74ab35', leafColor: '#539b36', flowerColor: '#edd468',
       fruitUnripeColor: '#b5d65c', fruitRipeColor: '#f5c224', witherColor: '#b08b46', soilColor: '#66432b',
     },
   },
@@ -1679,7 +1679,7 @@ export const presets = {
     branches: { ...stubBranches },
     crop: {
       species: 'cabbage', height: 0.36, spread: 0.34, stemRadius: 0.014,
-      leafCount: 8, leafSize: 0.17, flowerCount: 2, fruitCount: 1, fruitSize: 0.104,
+      leafCount: 12, leafSize: 0.17, flowerCount: 2, fruitCount: 1, fruitSize: 0.104,
       fruitSag: 0.15, indeterminate: false, soilMound: false, soilRadius: 0.25, witherIntensity: 0.85,
       stemColor: '#68bd44', leafColor: '#2c9638', flowerColor: '#ffe042',
       fruitUnripeColor: '#c9eda4', fruitRipeColor: '#b7e87b', witherColor: '#9e8244', soilColor: '#66432b',
@@ -1691,11 +1691,11 @@ export const presets = {
     crown: { base: 0, top: 1, width: 0.46, depth: 1, roundness: 2, topBias: 1, coneShape: 1, irregularity: 0.2 },
     branches: { ...stubBranches },
     crop: {
-      species: 'pumpkin', height: 0.40, spread: 0.44, stemRadius: 0.013,
-      leafCount: 8, leafSize: 0.20, flowerCount: 3, fruitCount: 1, fruitSize: 0.118,
+      species: 'pumpkin', height: 0.48, spread: 0.46, stemRadius: 0.016,
+      leafCount: 9, leafSize: 0.28, flowerCount: 3, fruitCount: 2, fruitSize: 0.184,
       fruitSag: 0.20, indeterminate: true, soilMound: false, soilRadius: 0.30, witherIntensity: 0.86,
-      stemColor: '#3f8f26', leafColor: '#2e9624', flowerColor: '#ffbe1e',
-      fruitUnripeColor: '#88c94e', fruitRipeColor: '#f27412', witherColor: '#9c783b', soilColor: '#66432b',
+      stemColor: '#578a2c', leafColor: '#348545', flowerColor: '#ffbe1e',
+      fruitUnripeColor: '#549d36', fruitRipeColor: '#f27412', witherColor: '#9c783b', soilColor: '#66432b',
     },
   },
   'crop-eggplant': {
@@ -1760,13 +1760,18 @@ export function presetSpec(id: PresetId, seed?: number): TreeSpec {
   }
 }
 
+export function cropPresetId(species: unknown): `crop-${CropSpecies}` | undefined {
+  if (typeof species !== 'string' || !cropSpeciesIds.includes(species as CropSpecies)) return undefined
+  return `crop-${species as CropSpecies}`
+}
+
 /** Light validation for imported JSON: fills missing groups from the preset of the same kind. */
 export function parseTreeSpec(value: unknown): TreeSpec {
   if (typeof value !== 'object' || value === null) throw new Error('树配置必须是对象')
   const data = value as Partial<TreeSpec>
   if (data.schemaVersion !== 2) throw new Error('需要 schemaVersion 2 的树配置')
   if (!treeKinds.includes(data.kind as TreeKind)) throw new Error('未知树种类型')
-  const base = presetSpec(({ broadleaf: 'broadleaf-round', conifer: 'conifer-standard', palm: 'palm-tropical', bamboo: 'bamboo-realistic', lotus: 'lotus-stemmed', grass: 'grass-clump', fern: 'fern', flowerbed: 'flowerbed-stemmed', botanical: 'botanical-shrub-a', underwater: 'underwater-kelp-tall', vine: 'vine-lush-ivy', crop: 'crop-tomato' } as const)[data.kind as TreeKind])
+  const base = presetSpec(({ broadleaf: 'broadleaf-round', conifer: 'conifer-standard', palm: 'palm-tropical', bamboo: 'bamboo-realistic', lotus: 'lotus-stemmed', grass: 'grass-clump', fern: 'fern', flowerbed: 'flowerbed-stemmed', botanical: 'botanical-shrub-a', underwater: 'underwater-kelp-tall', vine: 'vine-lush-ivy', crop: cropPresetId(data.crop?.species) ?? 'crop-tomato' } as const)[data.kind as TreeKind])
   const finite = (group: Record<string, unknown>, fallback: Record<string, unknown>) => {
     const out: Record<string, unknown> = { ...fallback }
     for (const [k, v] of Object.entries(group ?? {})) {

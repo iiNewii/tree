@@ -107,7 +107,8 @@ export function mountGrowthTimeline(
   let pingPong = false
   let direction: 1 | -1 = 1
   let speed = 1
-  let progress = 1
+  // A newly mounted crop is shown at maturity (stage 4 of 5).
+  let progress = spec.preset === 'farm-stages' ? 4 / 5 : 1
   let lastTickMs = 0
   let holdTimer = 0 // brief satisfying hold at 100% before looping
 
@@ -295,7 +296,7 @@ export function mountGrowthTimeline(
     const anyHarvested = fruits.some(f => f.harvested)
     harvestBarEl.innerHTML = `
       <span style="color:#365c3e;font-weight:600" title="每颗果实均具备独立子骨骼 (Bone_Fruit_01..0N) 与独立子网格 (Fruit_01..0N)，点击可在视口实时测试采摘效果">🧺 采摘测试 (${fruits.filter(f => !f.harvested).length}/${fruits.length})</span>
-      ${fruits.map(f => `<button type="button" class="ga-stage-node" data-ga-harvest="${f.index}" aria-pressed="${!f.harvested}" style="${f.harvested ? 'opacity:0.45;text-decoration:line-through' : ''}" title="${f.id} · 骨骼 ${f.boneName} · 挂载点 [${f.pivot.map(v => v.toFixed(2)).join(', ')}]">${f.harvested ? '✓ 已摘' : '🍎'} #${f.index + 1}</button>`).join('')}
+      ${fruits.map(f => `<button type="button" class="ga-stage-node" data-ga-harvest="${f.index}" aria-pressed="${!f.harvested}" style="${f.harvested ? 'opacity:0.45;text-decoration:line-through' : ''}" title="${f.id} · 骨骼 ${f.boneName} · 挂载点 [${f.pivot.map(v => v.toFixed(2)).join(', ')}]">${f.harvested ? '已摘 ' : f.ripeAtStage4 ? '' : '幼果 '}#${f.index + 1}</button>`).join('')}
       ${anyHarvested ? '<button type="button" class="ga-stage-full-btn" data-ga-harvest="reset" title="恢复全部果实挂果显示">↺ 恢复挂果</button>' : '<button type="button" class="ga-stage-full-btn" data-ga-harvest="all" title="测试一键全部采摘后仅剩植株枝叶的状态">一键全摘</button>'}
     `
     for (const btn of harvestBarEl.querySelectorAll<HTMLButtonElement>('[data-ga-harvest]')) {
@@ -342,7 +343,6 @@ export function mountGrowthTimeline(
   const syncStageBars = () => {
     const isStaged = spec.preset === 'farm-stages'
     stageRailEl.hidden = !isStaged
-    syncHarvestFruits()
     if (isStaged) {
       const a = spec.fromStage ?? 0
       const b = spec.toStage ?? 5
@@ -390,6 +390,8 @@ export function mountGrowthTimeline(
   }
 
   const syncSlidersFromSpec = () => {
+    // Harvest controls change on a rebuild or a pick. Keep them mounted during playback.
+    syncHarvestFruits()
     pDuration.value = String(spec.duration)
     oDuration.textContent = `${spec.duration.toFixed(1)}s`
     pOvershoot.value = String(spec.overshoot)
@@ -534,6 +536,7 @@ export function mountGrowthTimeline(
   const setPreset = (preset: GrowthPresetId, autoReplay = true) => {
     if (!(preset in GROWTH_PRESETS)) return
     spec = defaultGrowthSpec(preset)
+    if (!open) progress = preset === 'farm-stages' ? 4 / 5 : 1
     if (sceneMode) {
       spec.duration = Math.min(8, Number((spec.duration * 1.4).toFixed(2)))
     }

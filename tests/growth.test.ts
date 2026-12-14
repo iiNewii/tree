@@ -21,7 +21,8 @@ import {
   FARM_STAGES, GROWTH_PRESETS, growthPresetIds, listCropHarvestFruits, parseGrowthSpec, updateCropHarvestFruits,
 } from '../src/tree/growth'
 import { optimizeAt } from '../src/tree/optimize'
-import { presetIds, presets, presetSpec, treeKinds, type PresetId } from '../src/tree/spec'
+import { setPath } from '../src/studio/panel'
+import { parseTreeSpec, presetIds, presets, presetSpec, treeKinds, type PresetId } from '../src/tree/spec'
 import { rockPresetIds, rockPresetSpec } from '../src/rock/spec'
 
 const stubTextures: TreeTextures = {
@@ -949,6 +950,129 @@ describe('Plant Growth Animation Engine', () => {
       }
     })
   }, 30000)
+
+  it('loads crop-specific proportions on a species change or partial import while preserving seed and soil settings', () => {
+    const source = presetSpec('crop-tomato', 401)
+    source.crop!.soilMound = true
+    source.crop!.soilRadius = 0.32
+    for (const species of ['pumpkin', 'corn'] as const) {
+      const expected = presetSpec(`crop-${species}`).crop
+      const result = setPath(source, 'crop.species', species)
+      expect(result.seed).toBe(401)
+      expect(result.crop).toEqual({ ...expected, soilMound: true, soilRadius: 0.32, soilColor: source.crop!.soilColor })
+      const imported = parseTreeSpec({ schemaVersion: 2, kind: 'crop', crop: { species, fruitCount: 1 } })
+      expect(imported.crop).toEqual({ ...expected, fruitCount: 1 })
+    }
+    expect(source.crop!.species).toBe('tomato')
+  })
+
+  it('sets young pumpkins during flowering, grows them on the ground and respects the large fruit slider', () => {
+    const preset = presetSpec('crop-pumpkin')
+    const diameter = (radius: number, count: number, stagger: boolean) => {
+      const built = buildCropPlant({ ...preset.crop!, fruitSize: radius, fruitCount: count, indeterminate: stagger }, preset.seed)
+      try {
+        const rig = built.rigData
+        expect(rig.fruits).toHaveLength(count)
+        expect(built.fruitParts.map(f => f.info.ripeAtStage4)).toEqual(count === 1 ? [true] : [true, !stagger])
+        const pos = new Float32Array(rig.basePos.length)
+        const bounds = (stage: number, index = 0) => {
+          evaluateCropRigAtStage(rig, stage, 0.42, pos)
+          const f = rig.fruits[index]
+          const length = (f.lonSegs + 1) * (f.witherSegs + f.ripeSegs + f.unripeSegs + 3)
+          return new Box3().setFromArray(pos.subarray(f.vertStart * 3, (f.vertStart + length) * 3))
+        }
+        const width = (b: Box3) => b.max.x - b.min.x
+        const mature = bounds(4)
+        expect(width(bounds(2))).toBeLessThan(0.001)
+        expect(width(bounds(3))).toBeGreaterThan(0.02)
+        expect(width(bounds(3))).toBeLessThan(width(mature) * 0.60)
+        expect(width(bounds(3.5))).toBeGreaterThan(width(bounds(3)))
+        for (let i = 0; i < count; i++) {
+          for (const s of [3.5, 4, 5]) expect(Math.abs(bounds(s, i).min.y)).toBeLessThan(0.0015)
+        }
+        if (count > 1) {
+          expect(mature.intersectsBox(bounds(4, 1))).toBe(false)
+          expect(width(bounds(4, 1))).toBeLessThan(width(mature))
+        }
+        return width(mature)
+      } finally {
+        built.cropGeometry.dispose()
+        for (const f of built.fruitParts) f.geometry.dispose()
+        built.material.dispose()
+      }
+    }
+    const standard = diameter(preset.crop!.fruitSize, 2, true)
+    expect(standard).toBeGreaterThan(0.37)
+    expect(diameter(0.25, 2, false)).toBeGreaterThan(standard * 1.3)
+    expect(diameter(0.2, 1, false)).toBeGreaterThan(standard)
+  })
+
+  it('attaches each corn blade to a distinct node and keeps ears and husks on their shanks', () => {
+    const spec = presetSpec('crop-corn')
+    for (const fruitCount of [1, 2, 3]) {
+      const built = buildCropPlant({ ...spec.crop!, fruitCount }, spec.seed)
+      try {
+        const { leaves, fruits, stars, scratch } = built.rigData
+        const blades = leaves.filter(l => l.contour === 'corn-ribbon')
+        expect(new Set(blades.map(l => l.nodeIdx)).size).toBe(blades.length)
+        expect(stars).toHaveLength(0)
+        expect(fruits).toHaveLength(fruitCount)
+        const pos = new Float32Array(built.rigData.basePos.length)
+        for (const s of [3, 4, 5]) {
+          evaluateCropRigAtStage(built.rigData, s, 0.42, pos)
+          for (const [i, f] of fruits.entries()) {
+            const husks = leaves.filter(l => l.earIndex === i)
+            expect(husks).toHaveLength(3)
+            const node = (f.axisId * scratch.maxNodesPerAxis + f.nodeIdx) * 3
+            const socket = new Vector3().fromArray(scratch.axisNodePos, node)
+            for (const part of [f, ...husks]) {
+              expect(new Vector3().fromArray(pos, part.vertStart * 3).distanceTo(socket)).toBeLessThan(0.0015)
+            }
+          }
+        }
+      } finally {
+        built.cropGeometry.dispose()
+        for (const f of built.fruitParts) f.geometry.dispose()
+        built.material.dispose()
+      }
+    }
+  })
+
+  it('preserves picked slots, shared growth binding and the six animated clips when changing crop LOD', async () => {
+    await withNodeExportShims(async () => {
+      for (const id of ['crop-corn', 'crop-pumpkin'] as const) {
+        const spec = presetSpec(id)
+        const asset = buildTree(spec, stubTextures)
+        try {
+          const original = asset.stats.triangles
+          updateCropHarvestFruits(asset.group, { harvest: ['Fruit_01'] })
+          const reduced = { ...spec, optimize: optimizeAt(0.85) }
+          expect(asset.remeshForOptimize(reduced)).toBe(true)
+          expect(asset.stats.triangles).toBeLessThan(original)
+          const slots = listCropHarvestFruits(asset.group)
+          expect(slots.map(f => f.harvested)).toEqual([true, false])
+          const body = asset.group.getObjectByName('Crop_Body') as Mesh
+          for (const fruit of slots) {
+            const mesh = asset.group.getObjectByName(fruit.id) as Mesh
+            expect(mesh.geometry.userData.cropRigData).toBe(body.geometry.userData.cropRigData)
+            expect(mesh.position.toArray()).toEqual(fruit.pivot)
+          }
+          updateCropHarvestFruits(asset.group, { resetAll: true })
+          const rig = createPlantGrowthRig(asset.group, { spec: reduced })
+          const animation = defaultGrowthSpec('farm-stages')
+          expect(rig.probeStages(animation).invariants).toMatchObject({ nanCount: 0, restStage4Residual: 0 })
+          const probe = rig.probe(animation, 9)
+          expect(probe.invariants).toMatchObject({ nanCount: 0, restMaxResidual: 0 })
+          expect(probe.samples).toHaveLength(9)
+          expect(probe.samples[8].meanDisplacement).toBeGreaterThan(0.01) // withered endpoint still sampled
+          const glb = await asset.exportGlb()
+          expect(inspectGlbBinary(await glb.arrayBuffer())).toMatchObject({ valid: true, animationCount: 6, morphTargetCount: 30 })
+        } finally {
+          asset.dispose()
+        }
+      }
+    })
+  })
 
   it('enforces Botanical Bauplan Spatial Aesthetics Gate (auditCropSpatialQuality) across all 9 farm crops: zero severe blade collisions, breathable negative space, 3D tier stratification, unobstructed hero rewards, and 3D Crown-Core AO hierarchy', () => {
     const allCrops: PresetId[] = [
